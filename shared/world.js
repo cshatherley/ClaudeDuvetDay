@@ -22,7 +22,7 @@ export const KIT = {
   sounds: ['bell', 'phone', 'thunder', 'foghorn', 'knock', 'footsteps', 'piano', 'laughter', 'door', 'clock'],
 };
 export const LIMITS = { rooms: 8, items: 8, facts: 24, knows: 10, notes: 10, keepsakes: 12, portraits: 4, callers: 8 };
-export const NIGHT_MINUTES = 20; // real minutes from arrival to dawn
+export const NIGHT_MINUTES = 14; // real minutes from arrival to dawn
 
 const clip = (s, n = 200) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 const pick = (v, list, d) => (list.includes(v) ? v : d ?? list[0]);

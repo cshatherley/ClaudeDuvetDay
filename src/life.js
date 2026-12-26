@@ -2,8 +2,8 @@
 import { admitCaller, applyTurn, gather, GUESTS, hears, nameOf, rng, shuffle } from '../shared/world.js';
 import { play } from './sound.js';
 
-const BEATS = [200, 520, 800]; // seconds into the night
-const GATHER_AT = 960;
+const BEATS = [130, 300, 470]; // seconds into the night
+export const GATHER_AT = 600;
 export class Life {
   constructor(api) { Object.assign(this, api); const r = rng(`beats${this.night.seed}`); this.kinds = shuffle(['phone', 'door', 'incident'], r); this.next = 0; this.shift = r() * 60 - 30; this.wander = 55 + r() * 30; this.ring = null; this.busy = false; }
   get t() { return this.night.elapsed; }
