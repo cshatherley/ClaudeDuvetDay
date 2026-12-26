@@ -116,7 +116,7 @@ export class Hotel {
   }
   cellAt([cx, cz]) { return { x: cx * CELL, z: cz * CELL - CELL / 2 }; }
   spot(id, where) {
-    const n = GUEST_IDS.indexOf(id) - 1; if (this.night.gathering) { const all = Object.values(this.night.guests).filter((g) => GUESTS[g.id] && g.id !== 'maureen'); const i = all.findIndex((g) => g.id === id); return id === 'maureen' ? { zone: 'main', x: -0.55, z: 3.9 } : { zone: 'main', x: [0.75, -1.75, 1.9, -2.8][i] ?? 2.8, z: [3.6, 4.35, 4.2, 5.2][i] ?? 5 }; }
+    const n = GUEST_IDS.indexOf(id) - 1; if (this.night.gathering) { const all = Object.values(this.night.guests).filter((g) => GUESTS[g.id] && g.id !== 'maureen'); const i = all.findIndex((g) => g.id === id); if (id === this.night.gathering.speaker) return { zone: 'main', x: 0.05, z: 4.7 }; return id === 'maureen' ? { zone: 'main', x: -0.55, z: 3.9 } : { zone: 'main', x: [0.75, -1.75, 1.9, -2.8][i] ?? 2.8, z: [3.6, 4.35, 4.2, 5.2][i] ?? 5 }; }
     if (where === 'lobby') { if (id === 'maureen') return { zone: 'main', x: -2.9, z: 2.25 }; const [x, z] = [[2.4, 3.2], [2.3, 6.9], [-3.2, 5.9], [1.9, 1.5], [-2.2, 7.6]][n % 5]; return { zone: 'main', x, z }; }
     if (where === 'corridor') { const c = this.layout.cells; const p = this.cellAt(c[Math.min(c.length - 1, 3 + ((n * 2) % 9))]); return { zone: 'main', x: p.x + 0.55, z: p.z - 0.4 }; }
     const i = Object.values(this.night.guests).filter((g) => g.where === where).findIndex((g) => g.id === id); return { zone: this.zones[where] ? where : 'main', x: [-0.9, 0.6, -2][i] ?? 1.6, z: [0.75, 0.2, 1.8][i] ?? 1.6 };
@@ -138,9 +138,9 @@ export class Hotel {
   }
   step(p, dt, held) {
     const g = this.night.guests[p.id], pos = p.group.position; p.walking = false;
-    if (g.following) { if (p.zone !== this.current) { this.put(p, { zone: this.current, x: this.you.x, z: this.you.z }); p.fade = 0; } p.path = null; p.vanish = false; const d = Math.hypot(this.you.x - pos.x, this.you.z - pos.z); if (d > 1.7) { let t = this.trail.find((q) => Math.hypot(q.x - this.you.x, q.z - this.you.z) < Math.max(1.5, d - 0.35)) ?? this.you; this.go(p, t, dt, d > 4 ? 4 : 2.6); } g.where = this.current === 'main' ? (pos.z > 0 ? 'lobby' : 'corridor') : this.current; p.seen = g.where; return; }
+    if (g.following) { if (p.zone !== this.current) { const y = this.you, at = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ({ x: y.x + Math.cos(k * 0.785) * 0.95, z: y.z + Math.sin(k * 0.785) * 0.95 })).find((q) => this.free(q.x, q.z)) ?? y; this.put(p, { zone: this.current, x: at.x, z: at.z }); p.fade = 0; this.trail.length = 0; } p.path = null; p.vanish = false; const d = Math.hypot(this.you.x - pos.x, this.you.z - pos.z); if (d > 1.7) { let t = this.trail.find((q) => Math.hypot(q.x - this.you.x, q.z - this.you.z) < Math.max(1.5, d - 0.35)) ?? this.you; this.go(p, t, dt, d > 4 ? 4 : 2.6); } g.where = this.current === 'main' ? (pos.z > 0 ? 'lobby' : 'corridor') : this.current; p.seen = g.where; return; }
     if (g.where !== p.seen) this.setOff(p); if (p.vanish) { p.fade -= dt * 1.4; if (p.fade <= 0) { p.vanish = false; this.place(p.id); } return; }
-    if (p.path && !held) { if (this.go(p, p.path[0], dt, 1.5)) p.path.shift(); if (!p.path.length) { p.path = null; if (p.into) { p.into = null; p.vanish = true; } } }
+    if (p.path && (!held || this.night.gathering)) { if (this.go(p, p.path[0], dt, this.night.gathering ? 2.6 : 1.5)) p.path.shift(); if (!p.path.length) { p.path = null; if (p.into) { p.into = null; p.vanish = true; } } }
   }
   go(p, t, dt, speed) { const pos = p.group.position, dx = t.x - pos.x, dz = t.z - pos.z, d = Math.hypot(dx, dz), s = Math.min(d, speed * dt); if (d > 0.001) { pos.x += (dx / d) * s; pos.z += (dz / d) * s; } p.walking = true; p.stride = (p.stride ?? 0) + s; return d - s < 0.08; }
   worldPos(p, out) { return out.set(p.group.position.x + this.zones[p.zone].x, p.height * 0.88, p.group.position.z); }

@@ -7,3 +7,4 @@ dist
 *.pcm
 art/raw
 nohup.out
+tools/_*
