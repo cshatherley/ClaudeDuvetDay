@@ -1,5 +1,5 @@
 // All ambience is synthesised, so there is nothing to download.
-let ctx, master, rainGain, windGain, noise;
+let ctx, master, rainGain, windGain, noise, level = 1;
 const t = () => ctx.currentTime;
 export function startSound() {
   if (ctx) { ctx.resume(); return; }
@@ -12,8 +12,8 @@ export function startSound() {
 export const context = () => ctx;
 export function ambience(weather, inside) { if (!ctx) return; const k = inside ? 0.35 : 1; const [r, w] = { rain: [0.05, 0.05], storm: [0.09, 0.2], fog: [0, 0.05], snow: [0, 0.09], still: [0, 0.015] }[weather] ?? [0.05, 0.05]; rainGain.g.setTargetAtTime(r * k, t(), 0.8); windGain.g.setTargetAtTime(w * k, t(), 0.8); }
 export function duck(on) { if (ctx) master.gain.setTargetAtTime(on ? 0.22 : 0.5, t(), 0.3); }
-function burst({ freq = 200, type = 'lowpass', dur = 0.1, vol = 0.3, q = 1, at = 0, to }) { const s = ctx.createBufferSource(); s.buffer = noise; const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(freq, t() + at); if (to) f.frequency.exponentialRampToValueAtTime(to, t() + at + dur); const g = ctx.createGain(); g.gain.setValueAtTime(vol, t() + at); g.gain.exponentialRampToValueAtTime(0.0001, t() + at + dur); s.connect(f).connect(g).connect(master); s.start(t() + at, Math.random() * 2, dur + 0.05); }
-function tone({ freq, dur = 0.6, vol = 0.12, type = 'sine', at = 0, to }) { const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(freq, t() + at); if (to) o.frequency.exponentialRampToValueAtTime(to, t() + at + dur); const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t() + at); g.gain.exponentialRampToValueAtTime(vol, t() + at + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t() + at + dur); o.connect(g).connect(master); o.start(t() + at); o.stop(t() + at + dur + 0.05); }
+function burst({ freq = 200, type = 'lowpass', dur = 0.1, vol = 0.3, q = 1, at = 0, to }) { vol *= level; const s = ctx.createBufferSource(); s.buffer = noise; const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(freq, t() + at); if (to) f.frequency.exponentialRampToValueAtTime(to, t() + at + dur); const g = ctx.createGain(); g.gain.setValueAtTime(vol, t() + at); g.gain.exponentialRampToValueAtTime(0.0001, t() + at + dur); s.connect(f).connect(g).connect(master); s.start(t() + at, Math.random() * 2, dur + 0.05); }
+function tone({ freq, dur = 0.6, vol = 0.12, type = 'sine', at = 0, to }) { vol *= level; const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(freq, t() + at); if (to) o.frequency.exponentialRampToValueAtTime(to, t() + at + dur); const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t() + at); g.gain.exponentialRampToValueAtTime(vol, t() + at + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t() + at + dur); o.connect(g).connect(master); o.start(t() + at); o.stop(t() + at + dur + 0.05); }
 const FX = {
   step: () => burst({ freq: 130 + Math.random() * 60, dur: 0.09, vol: 0.22 }),
   door: () => { burst({ freq: 500, type: 'bandpass', q: 14, dur: 0.7, vol: 0.5, to: 900 }); burst({ freq: 160, dur: 0.18, vol: 0.6, at: 0.75 }); },
@@ -29,6 +29,9 @@ const FX = {
   laughter: () => [0, 0.16, 0.31, 0.5].forEach((at) => burst({ freq: 620, type: 'bandpass', q: 7, dur: 0.12, vol: 0.4, at, to: 420 })),
   clock: () => [0, 1.4].forEach((at) => { tone({ freq: 220, dur: 2.6, vol: 0.15, at }); tone({ freq: 553, dur: 1.6, vol: 0.05, at }); }),
   grow: () => { tone({ freq: 55, dur: 2.6, vol: 0.35, to: 82 }); burst({ freq: 300, type: 'bandpass', q: 12, dur: 2.2, vol: 0.5, to: 700 }); FX.knock(); },
+  splash: () => { burst({ freq: 900, type: 'bandpass', q: 2, dur: 0.5, vol: 0.4, to: 300 }); burst({ freq: 1400, type: 'bandpass', q: 5, dur: 0.2, vol: 0.2, at: 0.3 }); },
+  touch: () => burst({ freq: 700, type: 'bandpass', q: 3, dur: 0.07, vol: 0.35 }),
+  click: () => burst({ freq: 1800, type: 'bandpass', q: 5, dur: 0.05, vol: 0.5 }),
   paper: () => burst({ freq: 3800, type: 'highpass', dur: 0.16, vol: 0.16 }),
 };
-export const play = (name) => { if (ctx && FX[name]) FX[name](); };
+export const play = (name, volume = 1) => { if (!ctx || !FX[name]) return; level = Math.max(0.02, volume); try { FX[name](); } finally { level = 1; } };

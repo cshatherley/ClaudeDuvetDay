@@ -3,9 +3,11 @@
 export const GUESTS = {
   maureen: { name: 'Maureen', home: 'lobby' },
   desmond: { name: 'Desmond' }, nerys: { name: 'Nerys' }, colin: { name: 'Colin' },
-  bev: { name: 'Bev' }, kit: { name: 'Kit' },
+  bev: { name: 'Bev' }, kit: { name: 'Kit' }, dot: { name: 'Dot' }, priya: { name: 'Priya' }, samir: { name: 'Samir' }, winnie: { name: 'Winnie' },
 };
 export const GUEST_IDS = Object.keys(GUESTS);
+/** A caller is someone new each time, on the telephone or outside the front door. They live in night.guests.caller. */
+export const nameOf = (night, id) => (id === 'caller' ? night.guests?.caller?.name || 'The voice' : GUESTS[id]?.name ?? 'Somebody');
 export const KIT = {
   walls: ['teal', 'red', 'green', 'panel', 'bare', 'stone', 'night'],
   floors: ['carpet', 'boards', 'tiles', 'sand', 'water', 'grass', 'snow'],
@@ -16,9 +18,10 @@ export const KIT = {
     'balloons', 'coffin', 'cradle', 'carousel_horse', 'safe', 'workbench', 'moon', 'desk', 'rocks', 'flowers', 'gravestone', 'tv', 'window'],
   weather: ['rain', 'storm', 'fog', 'snow', 'still'],
   mood: ['normal', 'dim', 'flicker', 'red', 'out'],
+  shapes: ['key', 'paper', 'box', 'bottle', 'cloth', 'tool', 'toy', 'jewel', 'food', 'book'],
   sounds: ['bell', 'phone', 'thunder', 'foghorn', 'knock', 'footsteps', 'piano', 'laughter', 'door', 'clock'],
 };
-export const LIMITS = { rooms: 8, items: 8, facts: 24, knows: 10, notes: 10 };
+export const LIMITS = { rooms: 8, items: 8, facts: 24, knows: 10, notes: 10, keepsakes: 12, portraits: 4, callers: 8 };
 export const NIGHT_MINUTES = 20; // real minutes from arrival to dawn
 
 const clip = (s, n = 200) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -58,12 +61,13 @@ export function makeLayout(seed, length = 11 + Math.floor(rng(`len${seed}`)() * 
 }
 
 // ---- building and changing a night ----
+export function cleanItem(raw, from) { const name = clip(raw?.name, 60); return name && !/^(none|nothing|n\/a)$/i.test(name) ? { name, text: clip(raw?.text, 220), shape: pick(raw?.shape, KIT.shapes, 'box'), from } : null; }
 export function cleanRoom(raw, i) {
   return {
     id: `room${i + 1}`, sign: clip(raw?.sign, 30) || String(6 + i * 3), name: clip(raw?.name, 60) || 'A room',
     wall: pick(raw?.wall, KIT.walls), floor: pick(raw?.floor, KIT.floors), light: pick(raw?.light, KIT.lights),
     props: [...new Set(list(raw?.props).filter((p) => KIT.props.includes(p)))].slice(0, 7),
-    note: clip(raw?.note, 260), noteOn: clip(raw?.note_on, 90) || 'a scrap of paper', sense: clip(raw?.sense, 140), locked: Boolean(raw?.locked), visited: false,
+    note: clip(raw?.note, 260), noteOn: clip(raw?.note_on, 90) || 'a scrap of paper', sense: clip(raw?.sense, 140), locked: Boolean(raw?.locked), visited: false, find: cleanItem(raw?.find, 'the room'),
   };
 }
 export function buildNight(raw, { number, seed, cards }) {
@@ -74,18 +78,37 @@ export function buildNight(raw, { number, seed, cards }) {
   for (const g of list(raw?.guests)) {
     if (!GUESTS[g?.id] || guests[g.id]) continue;
     const roomN = Math.trunc(Number(g.room)); const where = g.id === 'maureen' ? 'lobby' : rooms[roomN - 1] ? rooms[roomN - 1].id : 'corridor';
-    guests[g.id] = { id: g.id, where, want: clip(g.want, 300), secret: clip(g.secret, 300), mood: clip(g.mood, 140), opinion: clip(g.opinion, 240), opening: clip(g.opening, 200), trust: 0, knows: [], notes: [], met: false };
+    guests[g.id] = { id: g.id, where, want: clip(g.want, 300), secret: clip(g.secret, 300), lie: clip(g.lie, 240), mood: clip(g.mood, 140), opinion: clip(g.opinion, 240), opening: clip(g.opening, 200), trust: 0, knows: [], notes: [], met: false };
   }
   if (!guests.maureen) guests.maureen = { id: 'maureen', where: 'lobby', want: 'Someone to stay until morning without having to ask.', secret: 'She has been signing the register herself.', mood: 'prickly', opinion: '', opening: '', trust: 0, knows: [], notes: [], met: false };
   return {
-    v: 1, number, seed, cards, title: clip(raw?.title, 60), truth: clip(raw?.truth, 500), expected: clip(raw?.expected, 300), claim: '',
+    v: 1, number, seed, cards, title: clip(raw?.title, 60), truth: clip(raw?.truth, 500), expected: clip(raw?.expected, 300), question: clip(raw?.question, 160) || 'Who should have the last word tonight?', claim: '',
     weather: pick(raw?.weather, KIT.weather), mood: 'normal', rooms, guests, items: [], facts: [], growths: 0, elapsed: 0, ended: null,
   };
 }
 
-const ACTION_NAMES = ['unlock', 'lock', 'lights', 'weather', 'give', 'take', 'move', 'grow_room', 'sound', 'fact', 'end_night'];
+const ACTION_NAMES = ['unlock', 'lock', 'lights', 'weather', 'give', 'take', 'move', 'follow', 'grow_room', 'sound', 'fact', 'end_night'];
 export { ACTION_NAMES };
 export const findRoom = (night, ref) => { const q = clip(ref, 60).toLowerCase(); return q ? night.rooms.find((r) => r.id === q || r.sign.toLowerCase() === q || r.name.toLowerCase() === q) : undefined; };
+
+export function shapeOf(name) { const n = String(name).toLowerCase(); const m = [[/key|fob/, 'key'], [/letter|note|card|photo|ticket|map|envelope|form|receipt|telegram|page|slip|list|menu|paper|licence|passport/, 'paper'], [/bottle|flask|jar|glass|cup|mug|thermos|lamp|tin/, 'bottle'], [/towel|sock|scarf|coat|hat|glove|cloth|shoe|blanket|wig|apron|ribbon/, 'cloth'], [/ring|watch|badge|medal|brooch|coin|pin|earring|whistle|aid/, 'jewel'], [/book|ledger|diary|register|album/, 'book'], [/cake|biscuit|sandwich|sweet|toast|egg|marrow|jam|tea/, 'food'], [/doll|toy|gull|figure|bear|puppet/, 'toy'], [/torch|spanner|hammer|fuse|rod|tool|screw|tiller|brush|knife/, 'tool']].find(([r]) => r.test(n)); return m ? m[1] : 'box'; }
+export function hears(night, id, text) { const g = night.guests[id]; if (!g) return; g.knows.push(clip(text, 260)); g.knows = g.knows.slice(-LIMITS.knows); }
+/** Everybody else within earshot remembers the gist, in the actual words. */
+export function overhear(night, speaker, lines) {
+  const me = night.guests[speaker]; const said = list(lines).filter((l) => l?.text?.trim()).slice(-4).map((l) => `${l.who === 'visitor' ? 'visitor' : nameOf(night, speaker)}: ${clip(l.text, 90)}`).join(' / '); if (!me || !said) return [];
+  const place = speaker === 'caller' ? 'lobby' : me.where; const near = Object.values(night.guests).filter((g) => g.id !== speaker && g.id !== 'caller' && g.where === place); for (const g of near) { g.knows.push(`You overheard this yourself just now: ${said}`.slice(0, 460)); g.knows = g.knows.slice(-LIMITS.knows); } return near.map((g) => g.id);
+}
+/** Someone new is on the line, or on the step. */
+export function admitCaller(night, raw) {
+  const text = clip(raw?.who, 500); if (!text) return null; const voices = ['beacon', 'gleam', 'meridian', 'quartz', 'aabha', 'stone', 'vesper', 'halo'];
+  return (night.guests.caller = { id: 'caller', name: clip(raw.name, 40) || 'A voice', who: text, voice: pick(raw.voice, voices), medium: pick(raw.kind, ['phone', 'door']), where: raw.kind === 'door' ? 'doorstep' : 'line', want: clip(raw.want, 300), secret: clip(raw.secret, 300), mood: clip(raw.mood, 140), opinion: '', opening: clip(raw.opening, 200), trust: 0, knows: [], notes: [], met: false });
+}
+/** Calls everyone to the lobby for the last word. The challenger is whoever likes the visitor least of those they have met. */
+export function gather(night) {
+  if (night.gathering) return night.gathering; const all = Object.values(night.guests).filter((g) => GUESTS[g.id]); for (const g of all) { g.where = 'lobby'; g.following = false; }
+  const rivals = all.filter((g) => g.id !== 'maureen').sort((a, b) => Number(b.met) - Number(a.met) || a.trust - b.trust); return (night.gathering = { stage: 'question', speaker: 'maureen', challenger: rivals[0]?.id ?? null });
+}
+export function drop(night, name) { const i = night.items.findIndex((x) => x.name === name); return i < 0 ? null : night.items.splice(i, 1)[0]; }
 
 /** Applies what the director proposed. Returns { events, refused }: only events happened. */
 export function applyTurn(night, turn, speaker, where = 'lobby') {
@@ -99,7 +122,7 @@ export function applyTurn(night, turn, speaker, where = 'lobby') {
   }
   for (const g of list(turn?.gossip).slice(0, 3)) {
     const to = night.guests[g?.to]; if (!to || g.to === speaker || !g.text) continue;
-    to.knows.push(`${GUESTS[speaker]?.name ?? 'Somebody'} says: ${clip(g.text, 200)}`); to.knows = to.knows.slice(-LIMITS.knows);
+    hears(night, g.to, `${nameOf(night, speaker)} says: ${clip(g.text, 200)}`);
   }
   for (const a of list(turn?.actions).slice(0, 4)) {
     const no = (why) => refused.push(`${clip(a?.type, 20)}: ${why}`); const room = findRoom(night, a?.target);
@@ -114,12 +137,14 @@ export function applyTurn(night, turn, speaker, where = 'lobby') {
       case 'weather': night.weather = pick(a.target, KIT.weather); events.push({ type: 'weather', weather: night.weather }); break;
       case 'give': { const name = clip(a.target, 60); if (!name) { no('nothing named'); break; } if (night.items.length >= LIMITS.items) { no('their hands are full'); break; }
         if (night.items.some((i) => i.name.toLowerCase() === name.toLowerCase())) { no('they already have it'); break; }
-        const item = { name, text: clip(a.detail, 220), from: speaker }; night.items.push(item); events.push({ type: 'give', item }); break; }
+        const item = { name, text: clip(a.detail, 220), shape: shapeOf(name), from: speaker }; night.items.push(item); events.push({ type: 'give', item }); break; }
       case 'take': { const i = night.items.findIndex((x) => x.name.toLowerCase() === clip(a.target, 60).toLowerCase()); if (i < 0) { no('the visitor does not have that'); break; }
-        events.push({ type: 'take', item: night.items.splice(i, 1)[0] }); break; }
+        const item = night.items.splice(i, 1)[0]; if (me) me.has = [...(me.has ?? []), item.name].slice(-6); events.push({ type: 'take', item }); break; }
       case 'move': { const id = clip(a.target, 20).toLowerCase(); const g = night.guests[id]; const dest = clip(a.detail, 60).toLowerCase(); const to = findRoom(night, dest)?.id ?? (['lobby', 'corridor'].includes(dest) ? dest : null);
         if (!g || !to) { no('no such guest or place'); break; } if (g.where === to) { no('already there'); break; } if (night.rooms.find((r) => r.id === to)?.locked) { no('that door is locked'); break; }
-        g.where = to; events.push({ type: 'move', guest: id, to }); break; }
+        g.where = to; g.following = false; events.push({ type: 'move', guest: id, to }); break; }
+      case 'follow': { const id = clip(a.target, 20).toLowerCase(), g = night.guests[id]; if (!g || !GUESTS[id]) { no('no such guest'); break; } const on = !/^(stop|no|off|stay)/i.test(clip(a.detail, 20)); if (Boolean(g.following) === on) { no(on ? 'already coming along' : 'not following anyway'); break; }
+        if (on) for (const o of Object.values(night.guests)) o.following = false; g.following = on; events.push({ type: 'follow', guest: id, on }); break; }
       case 'grow_room': { if (night.rooms.length >= LIMITS.rooms) { no('the hotel has no more walls'); break; } if (!a.room) { no('no room described'); break; }
         const made = cleanRoom(a.room, night.rooms.length); if (night.rooms.some((r) => r.sign.toLowerCase() === made.sign.toLowerCase())) made.sign = `${made.sign} ½`.slice(0, 26);
         night.rooms.push(made); night.growths++; events.push({ type: 'grow', room: made }); break; }
@@ -134,14 +159,16 @@ export function applyTurn(night, turn, speaker, where = 'lobby') {
 
 export const describe = (e, night) => { const sign = e.sign ?? night.rooms.find((r) => r.id === e.room)?.sign; return ({
   unlock: `The door marked "${sign}" is now unlocked.`, lock: `The door marked "${sign}" is now locked.`, lights: `The lights are now: ${e.mood}.`, weather: `Outside: ${e.weather}.`,
-  give: `The visitor now has: ${e.item?.name}.`, take: `The visitor no longer has: ${e.item?.name}.`, move: `${GUESTS[e.guest]?.name} has gone to ${night.rooms.find((r) => r.id === e.to)?.name ?? `the ${e.to}`}.`,
+  give: `The visitor now has: ${e.item?.name}.`, take: `The visitor no longer has: ${e.item?.name}.`, move: `${nameOf(night, e.guest)} has gone to ${night.rooms.find((r) => r.id === e.to)?.name ?? `the ${e.to}`}.`, follow: e.on ? `${nameOf(night, e.guest)} is now walking with the visitor.` : `${nameOf(night, e.guest)} has stopped following the visitor.`,
   grow: `A door that was not there before has appeared in the corridor, marked "${e.room?.sign}": ${e.room?.name}.`, sound: `A sound: ${e.sound}.`, fact: `Now true: ${e.text}`, end: `The night ends: ${e.reason}` })[e.type] ?? ''; };
 
 // ---- memory between nights ----
-export const newMemory = () => ({ v: 1, id: Math.random().toString(36).slice(2, 10), nights: 0, guests: {}, past: [] });
+export const newMemory = () => ({ v: 1, id: Math.random().toString(36).slice(2, 10), nights: 0, guests: {}, past: [], keepsakes: [], portraits: [], callers: [] });
 export function remember(memory, night, dawn) {
   memory.nights = Math.max(memory.nights, night.number);
   for (const d of list(dawn?.diaries)) { if (!night.guests[d?.id]?.met) continue; const g = (memory.guests[d.id] ??= { diary: [], met: 0, feeling: '' }); g.met++; g.feeling = clip(d.feeling, 120); g.diary = [...g.diary, `Night ${night.number}: ${clip(d.entry, 420)}`].slice(-6); }
-  memory.past = [...memory.past, { n: night.number, title: night.title, claim: night.claim, summary: clip(dawn?.summary, 200) }].slice(-14);
+  memory.past = [...memory.past, { n: night.number, title: night.title, claim: night.claim, summary: clip(dawn?.summary, 200), settled: clip(dawn?.settled, 200) }].slice(-14);
+  const kept = cleanItem(dawn?.keepsake, 'the night'); if (kept) memory.keepsakes = [...(memory.keepsakes ?? []), { ...kept, night: night.number }].slice(-LIMITS.keepsakes);
+  const c = night.guests.caller; if (c?.met) memory.callers = [...(memory.callers ?? []).filter((x) => x.name !== c.name), { name: c.name, who: clip(c.who, 300), voice: c.voice, night: night.number, notes: clip(c.notes.slice(-2).join(' '), 300) }].slice(-LIMITS.callers);
   return memory;
 }

@@ -3,7 +3,7 @@ import os, glob
 from PIL import Image
 import numpy as np
 os.makedirs('public/art', exist_ok=True)
-people = ['maureen', 'desmond', 'nerys', 'colin', 'bev', 'kit']
+people = ['maureen', 'desmond', 'nerys', 'colin', 'bev', 'kit', 'dot', 'priya', 'samir', 'winnie']
 for f in sorted(glob.glob('art/raw/*.png')):
     n = os.path.basename(f)[:-4]; im = Image.open(f)
     if n.split('-')[0] in people:
@@ -14,3 +14,7 @@ for f in sorted(glob.glob('art/raw/*.png')):
         im = im.convert('RGB'); size = (768, 512) if n == 'sea' else (512, 768) if n == 'door' else (768, 768) if n.startswith('painting') else (1024, 1024)
         im.resize(size, Image.LANCZOS).save(f'public/art/{n}.webp', quality=84)
 print(len(os.listdir('public/art')), 'files', sum(os.path.getsize('public/art/' + x) for x in os.listdir('public/art')) // 1024, 'KB')
+# Priya's trainers came out with a maker's logo; smear the uppers so nothing readable is left.
+from PIL import ImageFilter
+for n in ['priya', 'priya-talk', 'priya-warm', 'priya-cross']:
+    p = f'public/art/{n}.webp'; im = Image.open(p).convert('RGBA'); box = (0, 962, 683, 1008); part = im.crop(box); a = part.getchannel('A'); soft = part.convert('RGB').filter(ImageFilter.MedianFilter(17)).convert('RGBA'); soft.putalpha(a); im.paste(soft, box); im.save(p, quality=88)

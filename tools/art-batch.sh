@@ -17,6 +17,12 @@ c colin "Colin, 53, a hotel inspector who has never filed his report. Round, bal
 c bev "Bev, 58, a former cabaret singer. Big blonde set hair, sequinned emerald jacket, fishnets under sensible slippers, unlit cigarette holder, huge earrings. Loud, glamorous, shrewd, healthy unmarked skin." &
 c kit "Kit, a 21-year-old adult hotel porter in a burgundy 1960s bellhop uniform a size too large, brass buttons, pillbox hat, ginger hair, freckles, a ring of far too many keys. Cheerful, cagey, oddly old-fashioned." &
 wait
+c dot "Dot, 83, tiny retired bookmaker, white hair in a neat set, enormous glasses on a chain, quilted lilac housecoat, a fan of playing cards held close to her chest, tartan slippers. Angelic face, merciless eyes." &
+c priya "Priya, 34, a British Indian bride who walked out of her own wedding reception. Deep red and gold wedding lehenga, a man's grey anorak thrown over it, trainers, smudged eyeliner, holding a half-eaten vol-au-vent in a napkin. Composed, funny, about to bolt." &
+c samir "Samir, 38, a lift engineer. British Bangladeshi, short beard, navy work overalls with rolled sleeves, tool belt, head torch pushed up on his forehead, a folded job sheet in one hand. Patient, literal, quietly romantic." &
+wait
+c winnie "Winnie, 67, the captain of a small car ferry. Black British Caribbean woman, broad shouldered, navy captain's jacket with worn gold braid, white polo neck, cropped grey hair, brass whistle on a cord, enamel mug in one hand. Unhurried, commanding, amused." &
+wait
 g carpet 1024x1024 opaque "Worn 1930s hotel carpet, deep burgundy with a small faded gold geometric wave pattern. $T" &
 g panel 1024x1024 opaque "Dark varnished oak wall panelling, repeating vertical rectangular panels, scuffed. $T" &
 g wallpaper-red 1024x1024 opaque "Faded oxblood damask hotel wallpaper with subtle seashell motifs, aged. $T" &

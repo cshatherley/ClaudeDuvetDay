@@ -1,6 +1,6 @@
 import * as T from 'three';
-import { makeLayout, rng, GUESTS } from '../shared/world.js';
-import { makeProp, mat, PROPS, animate } from './props.js';
+import { makeLayout, rng, GUESTS, GUEST_IDS } from '../shared/world.js';
+import { makeProp, mat, PROPS, animate, trinket } from './props.js';
 
 const CELL = 3, H = 2.9, ROOM = 7;
 const loader = new T.TextureLoader(); const cache = new Map();
@@ -18,11 +18,13 @@ function label(text) {
 }
 
 export class Hotel {
-  constructor(scene, night) {
+  constructor(scene, night, memory = {}) {
+    this.memory = memory; this.things = []; this.finds = []; this.shelf = [];
     this.scene = scene; this.night = night; this.root = new T.Group(); scene.add(this.root); this.zones = {}; this.doors = []; this.people = {}; this.blocks = { main: [] }; this.notes = [];
     this.layout = makeLayout(night.seed); this.slots = [...this.layout.slots]; const r = rng(`look${night.seed}`); this.theme = ['teal', 'red', 'green'][Math.floor(r() * 3)]; this.r = r;
     this.main = this.zone('main', 0); this.buildLobby(); this.buildCorridor(); for (const room of night.rooms) this.addRoom(room);
-    for (const id of Object.keys(night.guests)) this.addPerson(id);
+    for (const id of Object.keys(night.guests)) if (GUESTS[id]) this.addPerson(id);
+    this.hangPast();
     this.pool = Array.from({ length: 6 }, () => { const l = new T.PointLight('#ffb870', 0, 11, 1.7); this.root.add(l); return l; });
     this.hemi = new T.HemisphereLight('#8a7a68', '#1c1a1e', 0.55); this.root.add(this.hemi); this.show('main');
   }
@@ -32,10 +34,11 @@ export class Hotel {
   sconce(z, x, y, zz, ry, color = '#ffb870', power = 1) {
     const g = new T.Group(); g.position.set(x, y, zz); g.rotation.y = ry; z.group.add(g); const b = new T.Mesh(new T.BoxGeometry(0.08, 0.26, 0.05), mat('#b08a3e', { metalness: 0.8, roughness: 0.35 })); b.position.z = 0.03; g.add(b);
     const bulbM = new T.MeshStandardMaterial({ color: '#ffe0ae', emissive: color, emissiveIntensity: 2.2 }); const s = new T.Mesh(new T.CylinderGeometry(0.1, 0.06, 0.17, 14), bulbM); s.position.set(0, 0.14, 0.12); g.add(s);
-    z.lights.push({ pos: new T.Vector3(x + Math.sin(ry) * 0.35, y + 0.2, zz + Math.cos(ry) * 0.35), color: new T.Color(color), power, bulbs: [bulbM], seed: Math.random() * 100 });
+    z.lights.push({ pos: new T.Vector3(x + Math.sin(ry) * 0.85, y + 0.1, zz + Math.cos(ry) * 0.85), color: new T.Color(color), power, bulbs: [bulbM], seed: Math.random() * 100 });
   }
   prop(z, name, x, zz, ry) {
     const g = makeProp(name); g.position.set(x, 0, zz); g.rotation.y = ry; z.group.add(g); if (g.getObjectByName('sea')) g.getObjectByName('sea').material = new T.MeshBasicMaterial({ map: texture('sea'), color: '#b8c4c8' });
+    this.things.push({ zone: z.id, name, x, z: zz });
     const cv = g.getObjectByName('canvas'); if (cv) cv.material = new T.MeshStandardMaterial({ map: texture(`painting-${1 + Math.floor(this.r() * 6)}`) });
     for (const l of g.userData.lights ?? []) { const p = new T.Vector3(l.x, l.y, l.z).applyAxisAngle(new T.Vector3(0, 1, 0), ry).add(new T.Vector3(x, 0, zz)); z.lights.push({ pos: p, color: new T.Color(l.color), power: l.power, bulbs: [], seed: Math.random() * 100 }); }
     if (!['candles', 'moon', 'balloons'].includes(name)) { const b = new T.Box3().setFromObject(g); b.min.x -= z.x; b.max.x -= z.x; this.blocks[z.id].push([b.min.x, b.max.x, b.min.z, b.max.z]); } return g;
@@ -58,9 +61,9 @@ export class Hotel {
     // front door
     const d = plane(1.7, 2.5, new T.MeshStandardMaterial({ map: texture('door'), color: '#8fa0a0' })); d.position.set(0, 1.25, D - 0.03); d.rotation.y = Math.PI; z.group.add(d); this.front = { x: 0, z: D };
     for (const x of [-2.6, 2.6]) { const w = plane(1.5, 1.5, new T.MeshBasicMaterial({ map: texture('sea'), color: '#9fb0b8' })); w.position.set(x, 1.95, D - 0.03); w.rotation.y = Math.PI; z.group.add(w); const fr = this.painting(z, x, 1.95, D - 0.01, Math.PI, 'sea', 1.5); fr.userData.canvas.material = w.material; w.visible = false; }
-    this.prop(z, 'armchair', 3.6, 6.6, -2.2); this.prop(z, 'armchair', 3.7, 4.6, -1.1); this.prop(z, 'table', 3.9, 5.6, 0); this.prop(z, 'clock', 4.98, 2.4, -Math.PI / 2); this.prop(z, 'flowers', 3.9, 0.6, 0); this.prop(z, 'umbrellas', 1.6, 8.5, 0); this.prop(z, this.r() < 0.5 ? 'piano' : 'fish_tank', -4.98, 6.6, Math.PI / 2);
-    this.painting(z, 2.9, 1.95, 0.01, 0, 'painting-4', 1.1); this.painting(z, 4.99, 2, 5.6, -Math.PI / 2, `painting-${1 + Math.floor(this.r() * 3)}`, 1.1);
-    this.sconce(z, -4.97, 2.2, 4.4, Math.PI / 2, '#ffb870', 1.2); this.sconce(z, 4.97, 2.2, 7.6, -Math.PI / 2); this.sconce(z, 1.85, 2.2, 0.03, 0); this.sconce(z, -1.75, 2.2, 0.03, 0, '#ffc480', 1.1); this.sconce(z, 1.3, 2.3, D - 0.03, Math.PI, '#ffb870', 0.9);
+    this.prop(z, 'armchair', 3.6, 6.6, -2.2); this.prop(z, 'armchair', 3.7, 4.6, -1.1); this.prop(z, 'table', 3.9, 5.6, 0); this.prop(z, 'clock', 4.98, 2.4, -Math.PI / 2); this.prop(z, 'flowers', ...(this.memory.keepsakes?.length ? [-4.45, 8.4, 0] : [3.9, 0.6, 0])); this.prop(z, 'umbrellas', 1.6, 8.5, 0); this.prop(z, this.r() < 0.5 ? 'piano' : 'fish_tank', -4.98, 6.6, Math.PI / 2);
+    this.prop(z, 'phone', -4.98, 4.15, Math.PI / 2); this.spots = { phone: { x: -4.55, z: 4.15 }, door: { x: 0, z: 8.6 }, book: { x: -2.7, z: 3.1 }, bell: { x: -1.9, z: 3.1 } }; if (this.memory.keepsakes?.length) this.buildShelf(z); else this.painting(z, 2.9, 1.95, 0.01, 0, 'painting-4', 1.1); this.painting(z, 4.99, 2, 5.6, -Math.PI / 2, `painting-${1 + Math.floor(this.r() * 3)}`, 1.1);
+    this.sconce(z, -4.97, 2.2, 5.3, Math.PI / 2, '#ffb870', 0.7); this.sconce(z, 4.97, 2.2, 7.6, -Math.PI / 2); this.sconce(z, 1.85, 2.2, 0.03, 0); this.sconce(z, -1.75, 2.2, 0.03, 0, '#ffc480', 1.1); this.sconce(z, 1.3, 2.3, D - 0.03, Math.PI, '#ffb870', 0.9);
     z.lights.push({ pos: new T.Vector3(-2.6, 2.7, 3.9), color: new T.Color('#ffc98c'), power: 1.25, bulbs: [], seed: 3 });
   }
   wallAt({ x, z, side }) { const cx = x * CELL, cz = z * CELL - CELL / 2, h = CELL / 2; return [[cx, cz - h, 0], [cx + h, cz, -Math.PI / 2], [cx, cz + h, Math.PI], [cx - h, cz, Math.PI / 2]][side]; }
@@ -96,35 +99,65 @@ export class Hotel {
     z.lights.push({ pos: new T.Vector3(0, open ? 3.4 : 2.15, 1.3), color: new T.Color(L[0]), power: L[1] * 2.1, bulbs: [], seed: 7 }); if (!open && room.light !== 'none' && room.light !== 'moon') { this.sconce(z, -0.95, 2.1, W / 2 - 0.03, Math.PI, L[0], L[1] * 0.7); }
     if (!open) { this.painting(z, W / 2 - 0.01, 1.9, 0.25, -Math.PI / 2, `painting-${1 + Math.floor(r() * 6)}`, 0.8); }
     if (room.note) { const g = new T.Group(); g.position.set(-3.05, 0, 0.25); const st = new T.Mesh(new T.CylinderGeometry(0.2, 0.24, 0.8, 16), mat('#4a2c1a')); st.position.y = 0.4; const p = new T.Mesh(new T.BoxGeometry(0.24, 0.012, 0.3), mat('#f2e8cc', { emissive: '#a08a50', emissiveIntensity: 0.55 })); p.position.y = 0.815; p.rotation.y = 0.3; g.add(st, p); z.group.add(g); this.blocks[z.id].push([-3.35, -2.75, -0.05, 0.55]); this.notes.push({ room, zone: z.id, pos: new T.Vector3(z.x - 3.05, 0.85, 0.25), paper: p }); }
+    if (room.find && !room.find.taken) { const g = new T.Group(); g.position.set(3.05, 0, 0.25); const st = new T.Mesh(new T.CylinderGeometry(0.2, 0.24, 0.8, 16), mat('#4a2c1a')); st.position.y = 0.4; const it = trinket(room.find.shape); it.position.y = 0.81; g.add(st, it); z.group.add(g); this.blocks[z.id].push([2.75, 3.35, -0.05, 0.55]); this.finds.push({ room, zone: z.id, x: 3.05, z: 0.25, mesh: it }); }
     z.group.visible = false; return z;
   }
+  /** What earlier nights left behind. */
+  buildShelf(z) {
+    const wood = mat('#4a2c1a'), g = new T.Group(); g.position.set(3.2, 0, 0.2); for (const y of [0.75, 1.3, 1.85]) { const b = new T.Mesh(new T.BoxGeometry(2, 0.04, 0.3), wood); b.position.y = y; g.add(b); } for (const x of [-1, 1]) { const b = new T.Mesh(new T.BoxGeometry(0.05, 2.1, 0.32), wood); b.position.set(x, 1.05, 0); g.add(b); } z.group.add(g); this.blocks.main.push([2.2, 4.2, 0, 0.4]);
+    this.memory.keepsakes.slice(-12).forEach((k, i) => { const it = trinket(k.shape), x = -0.72 + (i % 4) * 0.48, y = [1.32, 0.77, 1.87][Math.floor(i / 4)]; it.position.set(x, y, 0.02); g.add(it); this.shelf.push({ k, x: 3.2 + x, z: 0.2, y }); });
+    z.lights.push({ pos: new T.Vector3(3.2, 2.3, 0.9), color: new T.Color('#ffc98c'), power: 0.3, bulbs: [], seed: 5 });
+  }
+  hangPast() { (this.memory.portraits ?? []).forEach((p, i) => { const q = this.portraits[i]; if (!q || !p.image) return; const t = loader.load(p.image); t.colorSpace = T.SRGBColorSpace; q.userData.canvas.material = new T.MeshStandardMaterial({ map: t, roughness: 0.6 }); q.userData.you = `Night ${p.night}. ${p.claim}`; }); }
   addPerson(id) {
-    const tex = Object.fromEntries(['', '-talk', '-warm', '-cross'].map((s) => [s.slice(1) || 'base', texture(id + s)])); const h = { maureen: 1.66, desmond: 1.86, nerys: 1.72, colin: 1.7, bev: 1.7, kit: 1.74 }[id];
+    const tex = Object.fromEntries(['', '-talk', '-warm', '-cross'].map((s) => [s.slice(1) || 'base', texture(id + s)])); const h = { maureen: 1.66, desmond: 1.86, nerys: 1.72, colin: 1.7, bev: 1.7, kit: 1.74, dot: 1.54, priya: 1.68, samir: 1.79, winnie: 1.77 }[id];
     const m = new T.MeshStandardMaterial({ map: tex.base, emissiveMap: tex.base, emissive: '#ffffff', emissiveIntensity: 0.28, transparent: true, alphaTest: 0.35, side: T.DoubleSide, roughness: 1 }); const p = plane((h * 2) / 3, h, m); p.geometry.translate(0, h / 2, 0); const g = new T.Group(); g.add(p); const sh = new T.Mesh(new T.CircleGeometry(0.42, 24), new T.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.45, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.022; sh.scale.y = 0.55; g.add(sh);
     this.people[id] = { id, name: GUESTS[id].name, group: g, plane: p, shadow: sh, tex, mat: m, height: h, face: 'base', mouth: 0, fade: 1, seed: this.r() * 9 }; this.place(id);
   }
-  place(id) {
-    const p = this.people[id], where = this.night.guests[id].where; let zone = this.zones.main, x, z;
-    if (where === 'lobby') [x, z] = id === 'maureen' ? [-2.9, 2.25] : [[2.4, 3.2], [2.3, 6.9], [-3.2, 5.4]][['desmond', 'nerys', 'colin', 'bev', 'kit'].indexOf(id) % 3];
-    else if (where === 'corridor') { const c = this.layout.cells; const [cx, cz] = c[Math.min(c.length - 1, 3 + ((['desmond', 'nerys', 'colin', 'bev', 'kit'].indexOf(id) * 2) % 7))]; x = cx * CELL + 0.55; z = cz * CELL - CELL / 2 - 0.4; }
-    else { zone = this.zones[where] ?? zone; const n = Object.values(this.night.guests).filter((g) => g.where === where).findIndex((g) => g.id === id); x = [-0.9, 0.6, -2][n] ?? 0; z = [0.75, 0.2, 1.8][n] ?? 0; }
-    zone.group.add(p.group); p.group.position.set(x, 0, z); p.zone = zone.id; p.fade = 0; p.seen = where;
+  cellAt([cx, cz]) { return { x: cx * CELL, z: cz * CELL - CELL / 2 }; }
+  spot(id, where) {
+    const n = GUEST_IDS.indexOf(id) - 1; if (this.night.gathering) { const all = Object.values(this.night.guests).filter((g) => GUESTS[g.id] && g.id !== 'maureen'); const i = all.findIndex((g) => g.id === id); return id === 'maureen' ? { zone: 'main', x: -0.55, z: 3.9 } : { zone: 'main', x: [0.75, -1.75, 1.9, -2.8][i] ?? 2.8, z: [3.6, 4.35, 4.2, 5.2][i] ?? 5 }; }
+    if (where === 'lobby') { if (id === 'maureen') return { zone: 'main', x: -2.9, z: 2.25 }; const [x, z] = [[2.4, 3.2], [2.3, 6.9], [-3.2, 5.9], [1.9, 1.5], [-2.2, 7.6]][n % 5]; return { zone: 'main', x, z }; }
+    if (where === 'corridor') { const c = this.layout.cells; const p = this.cellAt(c[Math.min(c.length - 1, 3 + ((n * 2) % 9))]); return { zone: 'main', x: p.x + 0.55, z: p.z - 0.4 }; }
+    const i = Object.values(this.night.guests).filter((g) => g.where === where).findIndex((g) => g.id === id); return { zone: this.zones[where] ? where : 'main', x: [-0.9, 0.6, -2][i] ?? 1.6, z: [0.75, 0.2, 1.8][i] ?? 1.6 };
   }
+  put(p, s) { this.zones[s.zone].group.add(p.group); p.group.position.set(s.x, 0, s.z); p.zone = s.zone; }
+  place(id) { const p = this.people[id], where = this.night.guests[id].where; this.put(p, this.spot(id, where)); p.fade = 0; p.seen = where; p.path = null; }
+  doorOf(roomId) { return this.doors.find((d) => d.room.id === roomId); }
+  /** Way-points through the corridor between two points in the main zone. */
+  walkway(from, to) {
+    const cells = this.layout.cells, near = (p) => cells.reduce((b, c, i) => { const q = this.cellAt(c), d = Math.hypot(q.x - p.x, q.z - p.z); return d < b.d ? { i, d } : b; }, { i: 0, d: 1e9 }).i;
+    const a = near(from), b = near(to), out = [], inLobby = (p) => p.z > 0; const desk = (p) => p.x < -1.3 && p.z < 3 && p.z > 0; if (desk(from)) out.push({ x: -1.05, z: 0.95 });
+    if (!inLobby(from) || !inLobby(to)) { const idx = new Map(cells.map((c, i) => [String(c), i])), start = inLobby(from) ? 0 : a, end = inLobby(to) ? 0 : b, prev = new Map([[start, null]]), q = [start]; while (q.length) { const i = q.shift(); if (i === end) break; for (const [dx, dz] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) { const j = idx.get(`${cells[i][0] + dx},${cells[i][1] + dz}`); if (j !== undefined && !prev.has(j)) { prev.set(j, i); q.push(j); } } } const way = []; for (let i = end; i !== null && i !== undefined; i = prev.get(i)) way.unshift(this.cellAt(cells[i])); if (inLobby(from)) out.push({ x: 0, z: 0.8 }); out.push(...way); if (inLobby(to)) out.push({ x: 0, z: 0.8 }); }
+    if (desk(to)) out.push({ x: -1.05, z: 0.95 }); out.push({ x: to.x, z: to.z }); return out;
+  }
+  /** Residents walk where they can be seen walking, and simply arrive where they cannot. */
+  setOff(p) {
+    const where = this.night.guests[p.id].where, from = p.zone === 'main' ? p.group.position : this.doorOf(p.zone)?.out, dest = this.spot(p.id, where), to = dest.zone === 'main' ? dest : this.doorOf(where)?.out; p.seen = where;
+    if (this.current !== 'main' || !from || !to) { p.vanish = true; return; } const path = this.walkway(from, to); if (path.length > (this.night.gathering ? 7 : 15)) { p.vanish = true; return; } if (p.zone !== 'main') this.put(p, { zone: 'main', x: from.x, z: from.z }); p.path = path; p.into = dest.zone === 'main' ? null : where;
+  }
+  step(p, dt, held) {
+    const g = this.night.guests[p.id], pos = p.group.position; p.walking = false;
+    if (g.following) { if (p.zone !== this.current) { this.put(p, { zone: this.current, x: this.you.x, z: this.you.z }); p.fade = 0; } p.path = null; p.vanish = false; const d = Math.hypot(this.you.x - pos.x, this.you.z - pos.z); if (d > 1.7) { let t = this.trail.find((q) => Math.hypot(q.x - this.you.x, q.z - this.you.z) < Math.max(1.5, d - 0.35)) ?? this.you; this.go(p, t, dt, d > 4 ? 4 : 2.6); } g.where = this.current === 'main' ? (pos.z > 0 ? 'lobby' : 'corridor') : this.current; p.seen = g.where; return; }
+    if (g.where !== p.seen) this.setOff(p); if (p.vanish) { p.fade -= dt * 1.4; if (p.fade <= 0) { p.vanish = false; this.place(p.id); } return; }
+    if (p.path && !held) { if (this.go(p, p.path[0], dt, 1.5)) p.path.shift(); if (!p.path.length) { p.path = null; if (p.into) { p.into = null; p.vanish = true; } } }
+  }
+  go(p, t, dt, speed) { const pos = p.group.position, dx = t.x - pos.x, dz = t.z - pos.z, d = Math.hypot(dx, dz), s = Math.min(d, speed * dt); if (d > 0.001) { pos.x += (dx / d) * s; pos.z += (dz / d) * s; } p.walking = true; p.stride = (p.stride ?? 0) + s; return d - s < 0.08; }
   worldPos(p, out) { return out.set(p.group.position.x + this.zones[p.zone].x, p.height * 0.88, p.group.position.z); }
   free(x, z, zone = this.current) {
     const R = 0.3; const inMain = (a, b) => (a > -5 && a < 5 && b > 0 && b < 9) || (b <= 0 && this.cellSet.has(`${Math.round(a / CELL)},${Math.round((b + CELL / 2) / CELL)}`)); this.cellSet ??= new Set(this.layout.cells.map(String));
     if (zone === 'main') { for (const [a, b] of [[-R, -R], [R, -R], [-R, R], [R, R]]) if (!inMain(x + a, z + b)) return false; } else if (Math.abs(x) > ROOM / 2 - R || Math.abs(z) > ROOM / 2 - R) return false;
     for (const [a, b, c, d] of this.blocks[zone]) if (x > a - 0.22 && x < b + 0.22 && z > c - 0.22 && z < d + 0.22) return false;
-    for (const p of Object.values(this.people)) if (p.zone === zone && Math.hypot(p.group.position.x - x, p.group.position.z - z) < 0.55) return false; return true;
+    for (const p of Object.values(this.people)) if (p.zone === zone && !p.path && !p.vanish && !this.night.guests[p.id].following && Math.hypot(p.group.position.x - x, p.group.position.z - z) < 0.55) return false; return true;
   }
-  update(time, dt, cam, mood) {
-    const z = this.zones[this.current], local = cam.clone(); local.x -= z.x; const flick = (s) => (mood === 'flicker' ? (Math.sin(time * 23 + s) * Math.sin(time * 7.1 + s * 3) > 0.35 ? 0.1 : 1) : 1); const k = { normal: 1, dim: 0.4, flicker: 0.95, red: 0.8, out: 0.05 }[mood] ?? 1;
+  update(time, dt, cam, mood, talking) {
+    const z = this.zones[this.current], local = cam.clone(); local.x -= z.x; if (this.trailZone !== this.current) { this.trail = []; this.trailZone = this.current; } this.you = { x: local.x, z: local.z }; const lt = this.trail.at(-1); if (!lt || Math.hypot(lt.x - local.x, lt.z - local.z) > 0.35) { this.trail.push({ ...this.you }); if (this.trail.length > 60) this.trail.shift(); } const flick = (s) => (mood === 'flicker' ? (Math.sin(time * 23 + s) * Math.sin(time * 7.1 + s * 3) > 0.35 ? 0.1 : 1) : 1); const k = { normal: 1, dim: 0.4, flicker: 0.95, red: 0.8, out: 0.05 }[mood] ?? 1;
     const near = z.lights.map((l) => ({ l, d: l.pos.distanceToSquared(local) })).sort((a, b) => a.d - b.d).slice(0, this.pool.length);
     this.pool.forEach((p, i) => { const q = near[i]; if (!q) { p.intensity = 0; return; } const l = q.l; p.position.set(l.pos.x + z.x, l.pos.y, l.pos.z); mood === 'red' ? p.color.set('#ff4030') : p.color.copy(l.color); const edge = Math.min(1, Math.max(0, (13 - Math.sqrt(q.d)) / 4)); p.intensity = 8.5 * l.power * k * flick(l.seed) * edge * (0.96 + Math.sin(time * 9 + l.seed) * 0.02); });
     for (const l of z.lights) for (const b of l.bulbs) b.emissiveIntensity = 2.2 * k * flick(l.seed); this.hemi.intensity = (this.current === 'main' ? 0.85 : 1.5) * Math.max(0.28, k); this.hemi.color.set(this.current === 'main' ? '#8a7a68' : z.ambient ?? '#8a7a68'); if (this.current !== 'main') this.hemi.color.multiplyScalar(2);
     for (const d of this.doors) { d.open += (d.target - d.open) * Math.min(1, dt * 4); d.hinge.rotation.y = -d.open * 1.7; if (d.rise !== undefined) { d.rise = Math.min(1, d.rise + dt / 2.4); d.group.scale.y = d.rise; } }
-    for (const p of Object.values(this.people)) { if (this.night.guests[p.id].where !== p.seen) { p.fade -= dt * 1.4; if (p.fade <= 0) this.place(p.id); } else p.fade = Math.min(1, p.fade + dt * 1.2); p.mat.opacity = p.fade; p.mat.alphaTest = 0.35 * p.fade; if (p.zone !== this.current) continue;
-      p.group.rotation.y = Math.atan2(local.x - p.group.position.x, local.z - p.group.position.z); const br = Math.sin(time * 1.5 + p.seed); p.plane.scale.set(1 - br * 0.002, 1 + br * 0.0045, 1); p.plane.rotation.z = Math.sin(time * 0.6 + p.seed) * 0.006 + p.mouth * 0.007; const face = p.mouth > 0.2 ? 'talk' : p.face; if (p.shown !== face) { p.shown = face; p.mat.map = p.mat.emissiveMap = p.tex[face]; } p.mat.emissiveIntensity = 0.28 * Math.max(0.35, k); }
+    for (const p of Object.values(this.people)) { this.step(p, dt, talking === p.id); if (!p.vanish) p.fade = Math.min(1, p.fade + dt * 1.2); p.mat.opacity = p.fade; p.mat.alphaTest = 0.35 * p.fade; if (p.zone !== this.current) continue;
+      p.group.rotation.y = Math.atan2(local.x - p.group.position.x, local.z - p.group.position.z); const br = Math.sin(time * 1.5 + p.seed); p.plane.scale.set(1 - br * 0.002, 1 + br * 0.0045, 1); p.plane.position.y = p.walking ? Math.abs(Math.sin(p.stride * 3.6)) * 0.035 : 0; p.plane.rotation.z = Math.sin(time * 0.6 + p.seed) * 0.006 + p.mouth * 0.007 + (p.walking ? Math.sin(p.stride * 3.6) * 0.025 : 0); const face = p.mouth > 0.2 ? 'talk' : p.face; if (p.shown !== face) { p.shown = face; p.mat.map = p.mat.emissiveMap = p.tex[face]; } p.mat.emissiveIntensity = 0.28 * Math.max(0.35, k); }
     animate(z.group, time, dt);
   }
   dispose() { this.scene.remove(this.root); this.root.traverse((o) => { o.geometry?.dispose(); }); }

@@ -69,3 +69,19 @@ export function makeProp(name) { const g = new T.Group(); PROPS[name].make(g); g
 export function animate(root, time, dt) {
   root.traverse((o) => { const u = o.userData; if (u.spin) o.rotation.y += u.spin * dt; if (u.swing) o.rotation.z = Math.sin(time * 3.1) * 0.14; if (u.rock) o.rotation.z = Math.sin(time * 1.6) * 0.12; if (u.bob) o.position.y = Math.sin(time * 1.1) * 0.15; if (u.swim) { u.x0 ??= o.position.x; o.position.x = u.x0 * 0.4 + Math.sin(time * 0.4 * (1 + u.swim * 0.2) + u.swim) * 0.35; } if (u.flick) o.material.emissiveIntensity = 0.9 + Math.sin(time * 31) * 0.12 + Math.sin(time * 7.3) * 0.25; });
 }
+
+/** Small things that fit in a pocket or on a shelf. */
+export function trinket(shape) {
+  const g = new T.Group(); const M = {
+    key: () => { cyl(g, 0.012, 0.012, 0.16, brass(), 0.02, 0.015, 0, [0, 0, Math.PI / 2]); add(g, new T.TorusGeometry(0.035, 0.011, 8, 20), brass(), -0.09, 0.015, 0, [Math.PI / 2, 0, 0]); box(g, 0.02, 0.012, 0.05, brass(), 0.08, 0.015, 0.025); },
+    paper: () => { box(g, 0.2, 0.006, 0.14, PAPER, 0, 0.004, 0, [0, 0.3, 0]); box(g, 0.18, 0.006, 0.13, CREAM, 0.03, 0.011, 0.01, [0, -0.15, 0]); },
+    box: () => { box(g, 0.18, 0.1, 0.12, '#6a4226', 0, 0.05, 0); box(g, 0.19, 0.02, 0.13, brass(), 0, 0.1, 0); },
+    bottle: () => { const m = new T.MeshStandardMaterial({ color: '#3f7f6a', roughness: 0.15, transparent: true, opacity: 0.75 }); cyl(g, 0.045, 0.045, 0.15, m, 0, 0.075, 0); cyl(g, 0.016, 0.03, 0.07, m, 0, 0.18, 0); cyl(g, 0.018, 0.018, 0.03, '#a07a4a', 0, 0.225, 0); },
+    cloth: () => { for (let i = 0; i < 3; i++) box(g, 0.2 - i * 0.02, 0.025, 0.15 - i * 0.02, [CLOTH, '#8f3a44', TEAL][i], 0, 0.014 + i * 0.026, 0, [0, i * 0.12, 0]); },
+    tool: () => { cyl(g, 0.016, 0.02, 0.15, '#7a2a1e', -0.05, 0.02, 0, [0, 0, Math.PI / 2]); cyl(g, 0.008, 0.008, 0.13, mat('#b7bcc2', { metalness: 0.8, roughness: 0.3 }), 0.08, 0.02, 0, [0, 0, Math.PI / 2]); },
+    toy: () => { ball(g, 0.055, CREAM, 0, 0.055, 0); ball(g, 0.04, CREAM, 0, 0.13, 0); add(g, new T.ConeGeometry(0.014, 0.05, 8), glow('#d9902f', 0.25), 0, 0.13, 0.055, [Math.PI / 2, 0, 0]); ball(g, 0.007, '#111', -0.018, 0.142, 0.035); ball(g, 0.007, '#111', 0.018, 0.142, 0.035); },
+    jewel: () => { add(g, new T.TorusGeometry(0.045, 0.01, 10, 24), brass(), 0, 0.045, 0); add(g, new T.OctahedronGeometry(0.026), glow('#7fd0c4', 0.5), 0, 0.1, 0); },
+    food: () => { cyl(g, 0.1, 0.085, 0.014, CREAM, 0, 0.008, 0, null, 24); box(g, 0.1, 0.045, 0.07, '#c98f4e', 0, 0.036, 0, [0, 0.4, 0]); },
+    book: () => { box(g, 0.16, 0.035, 0.22, TEAL, 0, 0.018, 0, [0, 0.2, 0]); box(g, 0.15, 0.027, 0.215, PAPER, 0.008, 0.018, 0.004, [0, 0.2, 0]); },
+  }; (M[shape] ?? M.box)(); g.scale.setScalar(1.5); return g;
+}

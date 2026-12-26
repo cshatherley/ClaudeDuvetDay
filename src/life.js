@@ -1,0 +1,43 @@
+// The things that happen whether or not the visitor asks for them: callers, incidents, wandering residents, the last word.
+import { admitCaller, applyTurn, gather, GUESTS, hears, nameOf, rng, shuffle } from '../shared/world.js';
+import { play } from './sound.js';
+
+const BEATS = [200, 520, 800]; // seconds into the night
+const GATHER_AT = 960;
+export class Life {
+  constructor(api) { Object.assign(this, api); const r = rng(`beats${this.night.seed}`); this.kinds = shuffle(['phone', 'door', 'incident'], r); this.next = 0; this.shift = r() * 60 - 30; this.wander = 55 + r() * 30; this.ring = null; this.busy = false; }
+  get t() { return this.night.elapsed; }
+  tick(now) {
+    const { night, game, hotel } = this; if (night.ended) return;
+    if (this.ring) { const r = this.ring; const far = hotel.current !== 'main' ? 0.35 : Math.max(0.3, 1 - Math.hypot(hotel.spots[r.at].x - game.x, hotel.spots[r.at].z - game.z) / 22); if (now > r.sound) { play(r.at === 'phone' ? 'phone' : 'knock', far); r.sound = now + (r.at === 'phone' ? 4600 : 5200); } if (now > r.until) { this.ring = null; for (const g of Object.values(night.guests)) if (g.where === 'lobby') hears(night, g.id, `${r.at === 'phone' ? 'The telephone rang for the visitor' : 'Somebody knocked for the visitor'} and they never answered.`); this.toast(r.at === 'phone' ? 'The telephone gives up.' : 'Whoever it was has gone.'); } }
+    if (night.gathering) return;
+    if (this.t > GATHER_AT && !this.ring && game.talking !== 'caller') { this.lastWord(); return; }
+    if (!this.ring && !this.busy && this.next < BEATS.length && this.t > BEATS[this.next] + this.shift && this.t < GATHER_AT - 70 && game.talking !== 'caller') this.beat(this.kinds[this.next++]);
+    if (this.t > this.wander) { this.wander = this.t + 60 + Math.random() * 60; this.stroll(); }
+  }
+  async beat(kind) {
+    this.busy = true; const { night, game } = this;
+    try {
+      const { beat } = await this.post('beat', { night: this.snapshot(), kind, heard: [...game.all, ...game.log].map(({ who, text }) => ({ who, text })).slice(-30), memory: { callers: this.memory.callers ?? [] } }); if (night !== this.live() || night.ended || night.gathering) return;
+      const caller = beat.caller && admitCaller(night, beat.caller);
+      if (caller) { const at = caller.medium === 'door' ? 'door' : 'phone'; this.ring = { at, until: performance.now() + 60000, sound: 0 }; const line = at === 'phone' ? 'The telephone in the lobby is ringing.' : 'Somebody is knocking at the front door.'; this.toast(line, 7000); game.call?.tell(`${line} It seems to be for the visitor.`); }
+      const { events } = applyTurn(night, { actions: beat.actions }, null, this.where()); for (const e of events) this.happen(e, true); if (beat.announce && !caller) this.toast(beat.announce, 7000);
+      if (beat.whisper) { for (const g of Object.values(night.guests)) if (g.id !== 'caller') hears(night, g.id, `You noticed: ${beat.whisper}`); game.call?.tell(`Just now: ${beat.announce || ''} ${beat.whisper}`); }
+    } catch (e) { console.warn('beat', e.message); } finally { this.busy = false; }
+  }
+  /** Residents have their own errands. Nobody walks off in the middle of a conversation. */
+  stroll() {
+    const { night, game } = this; const able = Object.values(night.guests).filter((g) => GUESTS[g.id] && g.id !== 'maureen' && g.id !== game.talking && !g.following); if (!able.length) return; const g = able[Math.floor(Math.random() * able.length)];
+    const places = ['lobby', 'corridor', ...night.rooms.filter((r) => !r.locked).map((r) => r.id)].filter((p) => p !== g.where); const locked = night.rooms.find((r) => r.id === g.where)?.locked; if (!locked) g.where = places[Math.floor(Math.random() * places.length)];
+  }
+  lastWord() {
+    const { night, game } = this; if (night.gathering) return; const g = gather(night); this.ring = null; game.call?.end('bell'); play('bell'); setTimeout(() => play('bell'), 900); this.stageAt = 0; this.said = 0; game.cool = performance.now() + 2500; this.toast(`Maureen is ringing for everybody. ${night.question}`, 11000); this.happen({ type: 'gather', g }, true);
+  }
+  /** While the room is gathered, moves the floor from Maureen to the challenger to the verdict. */
+  court(now) {
+    const { night, game } = this, s = night.gathering; if (!s || s.stage === 'done') return; const call = game.call; if (!call?.open || game.talking !== s.speaker) return; if (this.stageCall !== call) { this.stageCall = call; this.stageAt = now; this.closing = 0; }
+    const mine = game.log.filter((l) => l.who === 'visitor').length, theirs = game.log.filter((l) => l.who === 'guest').length, len = now - this.stageAt, quiet = now - (game.textAt ?? now); const enough = mine >= 3 && theirs >= 4 && len > 45000 && quiet > 1800;
+    if (!this.closing && (enough || len > (s.stage === 'question' ? 130000 : 100000))) { this.closing = now; call.direct(s.stage === 'question' && s.challenger ? `Say in a few words that ${nameOf(night, s.challenger)} has something to say about that, and give them the floor. Then stop talking.` : 'Say one last short thing about where this leaves you. Then stop talking.'); }
+    if (this.closing && now - this.closing > 7500 || (this.closing && now - this.closing > 3500 && quiet > 2200)) { this.closing = 0; const next = s.stage === 'question' && s.challenger; call.end('floor'); game.cool = performance.now() + 300; if (next) { s.stage = 'challenge'; s.speaker = s.challenger; } else { s.stage = 'done'; s.speaker = null; night.ended = 'The visitor had the last word.'; setTimeout(() => this.dawn(), 1500); } }
+  }
+}
