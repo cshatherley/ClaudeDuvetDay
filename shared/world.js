@@ -24,6 +24,8 @@ export const KIT = {
 export const LIMITS = { rooms: 8, items: 8, facts: 24, knows: 10, notes: 10, keepsakes: 12, portraits: 4, callers: 8 };
 export const NIGHT_MINUTES = 14; // real minutes from arrival to dawn
 
+/** Door signs: long enough to be odd, short enough to paint, and never cut in the middle of a word. */
+const SIGN = 26, words = (s, n) => { const t = clip(s, 300); if (t.length <= n) return t; const cut = t.slice(0, n + 1).replace(/\s+\S*$/, ''); return (cut.length > n ? t.slice(0, n) : cut).replace(/(\s+(the|an?|of|and|in|on|to|for|with|at))+$/i, '').replace(/[\s,:;\u2013\u2014-]+$/, ''); };
 const clip = (s, n = 200) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 const pick = (v, list, d) => (list.includes(v) ? v : d ?? list[0]);
 const list = (v) => (Array.isArray(v) ? v : []);
@@ -64,7 +66,7 @@ export function makeLayout(seed, length = 11 + Math.floor(rng(`len${seed}`)() * 
 export function cleanItem(raw, from) { const name = clip(raw?.name, 60); return name && !/^(none|nothing|n\/a)$/i.test(name) ? { name, text: clip(raw?.text, 220), shape: pick(raw?.shape, KIT.shapes, 'box'), from } : null; }
 export function cleanRoom(raw, i) {
   return {
-    id: `room${i + 1}`, sign: clip(raw?.sign, 30) || String(6 + i * 3), name: clip(raw?.name, 60) || 'A room',
+    id: `room${i + 1}`, sign: words(raw?.sign, SIGN) || String(6 + i * 3), name: clip(raw?.name, 60) || 'A room',
     wall: pick(raw?.wall, KIT.walls), floor: pick(raw?.floor, KIT.floors), light: pick(raw?.light, KIT.lights),
     props: [...new Set(list(raw?.props).filter((p) => KIT.props.includes(p)))].slice(0, 7),
     note: clip(raw?.note, 260), noteOn: clip(raw?.note_on, 90) || 'a scrap of paper', sense: clip(raw?.sense, 140), locked: Boolean(raw?.locked), visited: false, find: cleanItem(raw?.find, 'the room'),

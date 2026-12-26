@@ -33,3 +33,4 @@ h1{font-family:var(--sign);font-weight:400;font-size:clamp(3.6rem,8.4vw,7rem);li
 #after dl{display:grid;grid-template-columns:auto 1fr;gap:.55rem 1.1rem}#after dt{font-weight:600}#after dt.you{color:var(--wine)}#after dd{margin:0}#after .row{margin:2.4rem 0 0}#after button:not(.quiet){background:var(--wine);color:#fff}@media(max-width:600px){#after dl{display:block}#after dd{margin:0 0 .8rem}}
 
 #hud:has(#cap:not([hidden])) #aim-text{display:none}#card .row{margin-top:1.3rem}
+#kept{display:flex;gap:1.1rem;align-items:center;margin:1.4rem 0 1.1rem;padding-top:1.2rem;border-top:1px solid #241a1230}#kept img{width:clamp(88px,26vw,128px);height:clamp(88px,26vw,128px);object-fit:contain;flex:none;animation:in 1.4s both}#kept b{display:block;font-weight:600}#kept span{font-style:italic;color:#5b4b38}

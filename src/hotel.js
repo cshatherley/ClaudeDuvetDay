@@ -133,9 +133,11 @@ export class Hotel {
   /** What earlier nights left behind. */
   buildShelf(z) {
     const wood = mat('#4a2c1a'), g = new T.Group(); g.position.set(3.2, 0, 0.2); for (const y of [0.75, 1.3, 1.85]) { const b = new T.Mesh(new T.BoxGeometry(2, 0.04, 0.3), wood); b.position.y = y; g.add(b); } for (const x of [-1, 1]) { const b = new T.Mesh(new T.BoxGeometry(0.05, 2.1, 0.32), wood); b.position.set(x, 1.05, 0); g.add(b); } z.group.add(g); this.blocks.main.push([2.2, 4.2, 0, 0.4]);
-    this.memory.keepsakes.slice(-12).forEach((k, i) => { const it = trinket(k.shape), x = -0.72 + (i % 4) * 0.48, y = [1.32, 0.77, 1.87][Math.floor(i / 4)]; it.position.set(x, y, 0.02); g.add(it); this.shelf.push({ k, x: 3.2 + x, z: 0.2, y }); });
+    this.memory.keepsakes.slice(-12).forEach((k, i) => { const it = k.image ? this.memento(k) : trinket(k.shape), x = -0.72 + (i % 4) * 0.48, y = [1.32, 0.77, 1.87][Math.floor(i / 4)]; it.position.set(x, y, 0.02); g.add(it); this.shelf.push({ k, x: 3.2 + x, z: 0.2, y }); });
     z.lights.push({ pos: new T.Vector3(3.2, 2.3, 0.9), color: new T.Color('#ffc98c'), power: 0.3, bulbs: [], seed: 5 });
   }
+  /** A painted souvenir, leaning against the back of the shelf. */
+  memento(k) { const t = loader.load(k.image); t.colorSpace = T.SRGBColorSpace; const R = Math.max(0.3, Math.min(3, Number(k.ratio) || 1)), h = Math.min(0.42, 0.42 / R), g = new T.Group(); const m = neverBleach(new T.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#ffffff', emissiveIntensity: 0.34, transparent: true, alphaTest: 0.3, roughness: 1 })), p = plane(h * R, h, m); p.position.set(0, (h / 2) * 0.99, 0.02); p.rotation.x = -0.1; const sh = new T.Mesh(new T.PlaneGeometry(h * R * 0.9, 0.16), new T.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.4, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.set(0, 0.003, 0.05); g.add(sh, p); return g; }
   hangPast() { (this.memory.portraits ?? []).forEach((p, i) => { const q = this.portraits[i]; if (!q || !p.image) return; const t = loader.load(p.image); t.colorSpace = T.SRGBColorSpace; q.userData.canvas.material = new T.MeshStandardMaterial({ map: t, roughness: 0.6 }); q.userData.you = `Night ${p.night}. ${p.claim}`; }); }
   addPerson(id) {
     const tex = Object.fromEntries(['', '-talk', '-talk2', '-warm', '-cross'].map((s) => [s.slice(1) || 'base', texture(id + s)])); const h = { maureen: 1.66, desmond: 1.86, nerys: 1.72, colin: 1.7, bev: 1.7, kit: 1.74, dot: 1.54, priya: 1.68, samir: 1.79, winnie: 1.77 }[id];
