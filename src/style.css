@@ -1,11 +1,11 @@
-:root{--ink:#241a12;--paper:#efe4c8;--amber:#e9b56a;--wine:#7a2430;--night:#07090d;--serif:Georgia,'Iowan Old Style','Times New Roman',serif}
+:root{--ink:#241a12;--paper:#efe4c8;--amber:#e9b56a;--wine:#7a2430;--night:#07090d;--serif:'Newsreader Variable',Georgia,serif;--sign:'Gloock',Georgia,serif}
 *{box-sizing:border-box;margin:0}[hidden]{display:none!important}
 html,body{height:100%;overflow:hidden;background:var(--night);color:#eadfc6;font:17px/1.5 var(--serif);overscroll-behavior:none;-webkit-user-select:none;user-select:none}
 #view{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;outline:none}
 button,input{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
-#title{position:fixed;inset:0;overflow:auto;padding:max(6vh,24px) max(7vw,24px);display:flex;align-items:flex-end;background:linear-gradient(90deg,#07090df2 0,#07090d99 46%,#07090d22),url(/art/painting-3.webp) center 35%/cover;transition:opacity 1.4s}
-#title.gone{opacity:0;pointer-events:none}#title>div{max-width:31rem;margin-top:auto}
-h1{font-weight:400;font-size:clamp(3.4rem,11vw,7rem);line-height:.92;letter-spacing:-.03em;color:#f6ead0;margin-bottom:1.3rem}
+#title{position:fixed;inset:0;overflow:auto;padding:max(6vh,24px) max(7vw,24px);display:flex;align-items:flex-end;background:linear-gradient(90deg,#07090dd9 0,#07090d80 42%,#07090d00 70%);transition:opacity 1.4s}
+h1{white-space:nowrap}#title.gone{opacity:0;pointer-events:none}#title>div{max-width:31rem;margin-top:auto}
+h1{font-family:var(--sign);font-weight:400;font-size:clamp(3.6rem,8.4vw,7rem);line-height:.95;letter-spacing:-.015em;color:#f6ead0;margin-bottom:1.3rem}
 .lead{font-size:1.2rem;max-width:26rem;margin-bottom:1.4rem;text-wrap:pretty}#returning:not(:empty){color:var(--amber);font-style:italic;margin-bottom:1rem}
 #title label[for]{display:block;font-size:.95rem;margin-bottom:.3rem}#code{width:min(100%,17rem);background:#0008;border:0;border-bottom:2px solid var(--amber);padding:.6rem .7rem;-webkit-user-select:text;user-select:text}
 #error{color:#ffb0a0;min-height:1.6rem;margin:.4rem 0}.row{display:flex;flex-wrap:wrap;gap:.8rem;margin-bottom:1.1rem}
@@ -23,7 +23,8 @@ h1{font-weight:400;font-size:clamp(3.4rem,11vw,7rem);line-height:.92;letter-spac
 #paper{position:fixed;inset:0;display:grid;place-items:center;background:#0009;z-index:5;padding:24px}#paper>div{background:var(--paper);color:var(--ink);max-width:28rem;padding:2.2rem 2.1rem 2.6rem;transform:rotate(-1.1deg)}#paper h2{font-size:1rem;font-weight:400;color:#6a5a45;margin-bottom:.9rem}#paper p{font-size:1.38rem;line-height:1.42;font-style:italic}
 #intro,#dawn{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:var(--night);overflow:auto;z-index:3}#intro p,#dawn-wait{font-size:1.45rem;font-style:italic;text-align:center;animation:in 2.2s both}@keyframes in{from{opacity:0}}
 #dawn{background:linear-gradient(90deg,#1b202888,#1b202822)}#hud.outside #corner,#hud.outside #clock,#hud.outside #night,#hud.outside #typebox,#hud.outside #pockets{display:none}#card{background:var(--paper);color:var(--ink);max-width:33rem;padding:clamp(1.5rem,5vw,2.8rem);animation:in 1.2s both}#card .house{color:var(--wine);margin-bottom:.9rem}#card h2{font-weight:400;font-size:clamp(1.9rem,6vw,2.7rem);line-height:1.08;margin-bottom:1.2rem;text-wrap:balance}#card blockquote{font-size:1.28rem;line-height:1.45;font-style:italic;margin-bottom:.8rem}#card-from{margin-bottom:1.4rem}#card-claim,#card-night{font-size:.95rem;color:#6a5a45}#card .row{margin:1.5rem 0 0}#card button:not(.quiet){background:var(--wine);color:#fff}
-@media(max-width:600px){#cap{bottom:calc(86px + env(safe-area-inset-bottom));font-size:1.03rem}#title{background:linear-gradient(0deg,#07090df7 45%,#07090d55),url(/art/painting-3.webp) center 20%/cover}#typebox{left:16px;transform:none;width:calc(100vw - 180px)}}
+@media(max-width:600px){#cap{bottom:calc(86px + env(safe-area-inset-bottom));font-size:1.03rem}#title{background:linear-gradient(0deg,#07090df7 45%,#07090d55)}#typebox{left:16px;transform:none;width:calc(100vw - 180px)}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important}}
 #paper-actions:empty{display:none}#paper-actions{margin:1.4rem 0 0}#paper-actions button{background:var(--wine);color:#fff}#paper-actions button:hover{background:#94303e}#paper-text{white-space:pre-line;max-height:52vh;overflow:auto}#card-settled{margin:1rem 0 0}#card-settled:empty{display:none}
 #photo{margin:0 0 1.5rem}#photo img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover}#photo figcaption{font-size:.95rem;font-style:italic;color:#6a5a45;margin-top:.5rem}
+#card-title,#paper-title{font-family:var(--sign);font-weight:400}#title.known label[for],#title.known #code{display:none}
