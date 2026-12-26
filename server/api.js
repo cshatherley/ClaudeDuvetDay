@@ -7,7 +7,7 @@ import { ACTION_NAMES, buildNight, GUEST_IDS, GUESTS, KIT } from '../shared/worl
 
 const obj = (properties) => ({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties });
 const str = { type: 'string' }, arr = (items) => ({ type: 'array', items }), one = (e) => ({ type: 'string', enum: e });
-const ROOM = obj({ sign: str, name: str, wall: one(KIT.walls), floor: one(KIT.floors), light: one(KIT.lights), props: arr(one(KIT.props)), note: str, note_on: str, sense: str, locked: { type: 'boolean' } });
+const ROOM = obj({ sign: str, name: str, wall: one(KIT.walls), floor: one(KIT.floors), light: one(KIT.lights), props: arr(one(KIT.props)), note: str, note_on: { type: 'string', description: 'The paper thing the note is written on, such as "a luggage label" or "the back of a menu". Never furniture.' }, sense: str, locked: { type: 'boolean' } });
 const NIGHT = obj({ title: str, truth: str, expected: str, weather: one(KIT.weather), rooms: arr(ROOM), guests: arr(obj({ id: one(GUEST_IDS), room: { type: 'integer' }, want: str, secret: str, mood: str, opinion: str, opening: str })) });
 const TURN = obj({ claim: str, note: str, trust_change: { type: 'integer' }, mood: str, whisper: str, gossip: arr(obj({ to: one(GUEST_IDS), text: str })), actions: arr(obj({ type: one(ACTION_NAMES), target: str, detail: str, room: { anyOf: [ROOM, { type: 'null' }] } })) });
 const DAWN = obj({ title: str, summary: str, card_from: one(GUEST_IDS), card: str, diaries: arr(obj({ id: one(GUEST_IDS), feeling: str, entry: str })) });
