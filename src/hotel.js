@@ -17,6 +17,9 @@ function label(text) {
   const x = new T.CanvasTexture(c); x.colorSpace = T.SRGBColorSpace; return new T.MeshStandardMaterial({ map: x, metalness: 0.35, roughness: 0.4, emissive: '#6a5020', emissiveIntensity: 0.25 });
 }
 
+const inside = (x, z, a, b, c, d) => x > a - 0.22 && x < b + 0.22 && z > c - 0.22 && z < d + 0.22;
+/** The part of a piece of furniture you could bump into: not beams of light, rugs, or anything overhead. */
+function bounds(g) { const all = new T.Box3(), b = new T.Box3(); g.updateMatrixWorld(true); g.traverse((o) => { if (!o.isMesh || o.material.depthWrite === false) return; o.geometry.computeBoundingBox(); b.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); if (b.min.y < 1.8 && b.max.y > 0.12) all.union(b); }); return all; }
 export class Hotel {
   constructor(scene, night, memory = {}) {
     this.memory = memory; this.things = []; this.finds = []; this.shelf = [];
@@ -32,16 +35,16 @@ export class Hotel {
   show(id) { this.current = id; for (const z of Object.values(this.zones)) z.group.visible = z.id === id; }
   wall(z, w, h, m, x, y, zz, ry) { const p = plane(w, h, m); p.position.set(x, y, zz); p.rotation.y = ry; z.group.add(p); return p; }
   sconce(z, x, y, zz, ry, color = '#ffb870', power = 1) {
-    const g = new T.Group(); g.position.set(x, y, zz); g.rotation.y = ry; z.group.add(g); const b = new T.Mesh(new T.BoxGeometry(0.08, 0.26, 0.05), mat('#b08a3e', { metalness: 0.8, roughness: 0.35 })); b.position.z = 0.03; g.add(b);
+    const g = new T.Group(); g.position.set(x, y, zz); g.rotation.y = ry; z.group.add(g); g.userData.lamp = true; const b = new T.Mesh(new T.BoxGeometry(0.08, 0.26, 0.05), mat('#b08a3e', { metalness: 0.8, roughness: 0.35 })); b.position.z = 0.03; g.add(b);
     const bulbM = new T.MeshStandardMaterial({ color: '#ffe0ae', emissive: color, emissiveIntensity: 2.2 }); const s = new T.Mesh(new T.CylinderGeometry(0.1, 0.06, 0.17, 14), bulbM); s.position.set(0, 0.14, 0.12); g.add(s);
-    z.lights.push({ pos: new T.Vector3(x + Math.sin(ry) * 0.85, y + 0.1, zz + Math.cos(ry) * 0.85), color: new T.Color(color), power, bulbs: [bulbM], seed: Math.random() * 100 });
+    z.lights.push({ pos: new T.Vector3(x + Math.sin(ry) * 0.85, y + 0.1, zz + Math.cos(ry) * 0.85), color: new T.Color(color), power, bulbs: [bulbM], seed: Math.random() * 100 }); g.userData.light = z.lights.at(-1);
   }
   prop(z, name, x, zz, ry) {
-    const g = makeProp(name); g.position.set(x, 0, zz); g.rotation.y = ry; z.group.add(g); if (g.getObjectByName('sea')) g.getObjectByName('sea').material = new T.MeshBasicMaterial({ map: texture('sea'), color: '#b8c4c8' });
+    const g = makeProp(name); g.position.set(x, 0, zz); g.rotation.y = ry; const solid = bounds(g); z.group.add(g); if (g.getObjectByName('sea')) g.getObjectByName('sea').material = new T.MeshBasicMaterial({ map: texture('sea'), color: '#b8c4c8' });
     this.things.push({ zone: z.id, name, x, z: zz });
     const cv = g.getObjectByName('canvas'); if (cv) cv.material = new T.MeshStandardMaterial({ map: texture(`painting-${1 + Math.floor(this.r() * 6)}`) });
     for (const l of g.userData.lights ?? []) { const p = new T.Vector3(l.x, l.y, l.z).applyAxisAngle(new T.Vector3(0, 1, 0), ry).add(new T.Vector3(x, 0, zz)); z.lights.push({ pos: p, color: new T.Color(l.color), power: l.power, bulbs: [], seed: Math.random() * 100 }); }
-    if (!['candles', 'moon', 'balloons'].includes(name)) { const b = new T.Box3().setFromObject(g); b.min.x -= z.x; b.max.x -= z.x; this.blocks[z.id].push([b.min.x, b.max.x, b.min.z, b.max.z]); } return g;
+    if (!['candles', 'moon', 'balloons'].includes(name)) { if (!solid.isEmpty()) this.blocks[z.id].push([solid.min.x, solid.max.x, solid.min.z, solid.max.z]); } return g;
   }
   painting(z, x, y, zz, ry, name, s = 0.95) { const g = new T.Group(); g.position.set(x, y, zz); g.rotation.y = ry; const f = new T.Mesh(new T.BoxGeometry(s + 0.14, s + 0.14, 0.05), mat('#8a6a2c', { metalness: 0.6, roughness: 0.45 })); f.position.z = 0.025; const p = plane(s, s, new T.MeshStandardMaterial({ map: typeof name === 'string' ? texture(name) : name, roughness: 0.6 })); p.position.z = 0.056; g.add(f, p); g.userData.canvas = p; z.group.add(g); return g; }
 
@@ -80,6 +83,7 @@ export class Hotel {
     let i = 0; if (avoid) { const far = this.slots.map((s, n) => { const [x, z] = this.wallAt(s); return { n, d: Math.hypot(x - avoid.x, z - avoid.z) }; }).filter((q) => q.d > 4).sort((a, b) => a.d - b.d)[0]; i = far?.n ?? 0; } else { const used = this.doors.map((d) => d.slot); i = Math.max(0, this.slots.findIndex((s) => !used.some((u) => Math.abs(u.x - s.x) + Math.abs(u.z - s.z) < 2))); }
     const slot = this.slots.splice(i, 1)[0]; if (!slot) return null; const [x, z, ry] = this.wallAt(slot); const nx = Math.sin(ry), nz = Math.cos(ry); const g = new T.Group(); g.position.set(x + nx * 0.02, 0, z + nz * 0.02); g.rotation.y = ry; this.main.group.add(g);
     for (const o of [...this.main.group.children]) if (o.userData.canvas && Math.hypot(o.position.x - x, o.position.z - z) < 0.6) { this.main.group.remove(o); this.portraits = this.portraits.filter((p) => p !== o); }
+    for (const o of [...this.main.group.children]) if (o.userData.lamp && Math.hypot(o.position.x - x, o.position.z - z) < 0.75) { this.main.group.remove(o); this.main.lights = this.main.lights.filter((l) => l !== o.userData.light); }
     const frame = mat('#3a2114'); for (const s of [-1, 1]) { const f = new T.Mesh(new T.BoxGeometry(0.12, 2.24, 0.12), frame); f.position.set(s * 0.56, 1.12, 0.04); g.add(f); } const t = new T.Mesh(new T.BoxGeometry(1.24, 0.12, 0.12), frame); t.position.set(0, 2.24, 0.04); g.add(t);
     const dark = plane(1.02, 2.2, new T.MeshBasicMaterial({ color: LIGHT[room.light][2] })); dark.position.set(0, 1.1, 0.012); g.add(dark); const hinge = new T.Group(); hinge.position.set(-0.51, 0, 0.03); g.add(hinge); const leaf = new T.Mesh(new T.BoxGeometry(1.02, 2.18, 0.05), [frame, frame, frame, frame, new T.MeshStandardMaterial({ map: texture('door'), roughness: 0.6 }), frame]); leaf.position.set(0.51, 1.1, 0); hinge.add(leaf); const sign = plane(0.44, 0.14, label(room.sign)); sign.position.set(0.51, 1.72, 0.028); hinge.add(sign);
     const door = { room, slot, group: g, hinge, open: 0, target: 0, pos: new T.Vector3(x + nx * 0.1, 1.4, z + nz * 0.1), out: { x: x + nx * 1.1, z: z + nz * 1.1, yaw: Math.atan2(nx, nz) } }; this.doors.push(door); this.buildRoom(room); return door;
@@ -157,8 +161,8 @@ export class Hotel {
   free(x, z, zone = this.current) {
     const R = 0.3; const inMain = (a, b) => (a > -5 && a < 5 && b > 0 && b < 9) || (b <= 0 && this.cellSet.has(`${Math.round(a / CELL)},${Math.round((b + CELL / 2) / CELL)}`)); this.cellSet ??= new Set(this.layout.cells.map(String));
     if (zone === 'main') { for (const [a, b] of [[-R, -R], [R, -R], [-R, R], [R, R]]) if (!inMain(x + a, z + b)) return false; } else if (Math.abs(x) > ROOM / 2 - R || Math.abs(z) > ROOM / 2 - R) return false;
-    for (const [a, b, c, d] of this.blocks[zone]) if (x > a - 0.22 && x < b + 0.22 && z > c - 0.22 && z < d + 0.22) return false;
-    for (const p of Object.values(this.people)) if (p.zone === zone && !p.path && !p.vanish && !this.night.guests[p.id].following && Math.hypot(p.group.position.x - x, p.group.position.z - z) < 0.55) return false; return true;
+    for (const [a, b, c, d] of this.blocks[zone]) if (inside(x, z, a, b, c, d) && !(this.you && zone === this.current && inside(this.you.x, this.you.z, a, b, c, d))) return false;
+    for (const p of Object.values(this.people)) if (p.zone === zone && !p.path && !p.vanish && !this.night.guests[p.id].following && Math.hypot(p.group.position.x - x, p.group.position.z - z) < Math.min(0.55, this.you && zone === this.current ? Math.hypot(p.group.position.x - this.you.x, p.group.position.z - this.you.z) : 0.55)) return false; return true;
   }
   update(time, dt, cam, mood, talking) {
     const z = this.zones[this.current], local = cam.clone(); local.x -= z.x; if (this.trailZone !== this.current) { this.trail = []; this.trailZone = this.current; } this.you = { x: local.x, z: local.z }; const lt = this.trail.at(-1); if (!lt || Math.hypot(lt.x - local.x, lt.z - local.z) > 0.35) { this.trail.push({ ...this.you }); if (this.trail.length > 60) this.trail.shift(); } const flick = (s) => (mood === 'flicker' ? (Math.sin(time * 23 + s) * Math.sin(time * 7.1 + s * 3) > 0.35 ? 0.1 : 1) : 1); const k = { normal: 1, dim: 0.4, flicker: 0.95, red: 0.8, out: 0.05 }[mood] ?? 1;

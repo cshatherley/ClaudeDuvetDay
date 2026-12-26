@@ -20,7 +20,7 @@ const DAWN = obj({ title: str, summary: str, settled: str, keepsake: ITEM, card_
 const clip = (s, n) => String(s ?? '').slice(0, n);
 const lines = (a, n = 12, w = 300) => (Array.isArray(a) ? a : []).slice(-n).map((x) => `- ${clip(x, w)}`).join('\n') || '- nothing';
 const roomLine = (r) => `"${clip(r.sign, 26)}" (${clip(r.name, 60)}), ${r.locked ? 'LOCKED' : 'open'}; contains ${(r.props ?? []).slice(0, 7).join(', ')}${r.view ? `; beyond where its far wall should be: ${clip(r.view, 260)}` : ''}${r.note ? `; ${clip(r.noteOn, 40)} reads: ${clip(r.note, 260)}` : ''}`;
-const placeName = (night, where) => (night.rooms ?? []).find((r) => r.id === where)?.name ?? (where === 'corridor' ? 'the corridor' : 'the lobby');
+const placeName = (night, where) => (night.rooms ?? []).find((r) => r.id === where)?.name?.toString().slice(0, 60) ?? (where === 'corridor' ? 'the corridor' : 'the lobby');
 
 export function facts(night, me) {
   const others = Object.values(night.guests ?? {}).filter((g) => GUESTS[g.id] && g.id !== me).map((g) => `${GUESTS[g.id].name} is in ${placeName(night, g.where)}${g.following ? ' and going about with the visitor' : ''}`);
@@ -145,10 +145,21 @@ export function liveSession(b) {
   return { model: MODELS.live, instructions: persona(b.night, b.memory, b.speaker), speech_eagerness: c.eagerness, store: false, audio: { output: { voice: c.voice } }, delegation: { type: 'client' }, input: [{ type: 'message', role: 'developer', content: [{ type: 'input_text', text: opening }] }] };
 }
 
-const COST = { beat: 0.03, look: 0.01, night: 0.05, turn: 0.015, talk: 0.3, dawn: 0.03, picture: 0.08 }; // generous reservations, in dollars
+const COST = { beat: 0.03, look: 0.01, night: 0.05, turn: 0.015, talk: 0.33, dawn: 0.03, picture: 0.08 }; // generous reservations, in dollars
 const same = (a, b) => timingSafeEqual(createHash('sha256').update(String(a)).digest(), createHash('sha256').update(String(b)).digest());
 const reply = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
+/** Every call pays for its longest possible length up front. Ending it here, rather than trusting the browser, is what lets the unused minutes go back. */
+const LONGEST = 372000, PER_MINUTE = 0.05;
+export async function hangUp({ id, key, store, now = Date.now() }) {
+  const at = await store.closed(id); if (!at) return false;
+  try { await call(`/live/sessions/${id}/hangup`, {}, { key, timeout: 8000 }); } catch (e) { if (![400, 404, 409, 410].includes(e.status)) { await store.opened(id, at); return false; } /* those mean it was already over */ }
+  const back = COST.talk - 0.01 - Math.min(LONGEST, now - at) / 60000 * PER_MINUTE; if (back > 0) await store.reserve(new Date(at).toISOString().slice(0, 10), -Math.round(back * 1000) / 1000, Infinity); return true;
+}
+/** Ends any call that has outstayed its time, for browsers that crashed or were tampered with. */
+export async function sweep({ env, store, now = Date.now() }) { let n = 0; for (const { id, at } of await store.open()) if (now - at > LONGEST + 15000 && (await hangUp({ id, key: env.OPENAI_API_KEY, store, now }))) n++; return n; }
+/** The day's allowance in dollars: 15 unless set, and null (spend nothing) if what was set makes no sense. */
+export const budget = (v) => { if (v === undefined || String(v).trim() === '') return 15; const n = Number(String(v).trim()); return Number.isFinite(n) && n >= 0 ? n : null; };
 /** store.reserve(day, amount, cap) resolves false once the day's allowance is spent. */
 export function createApi({ env, store }) {
   return async (request) => {
@@ -160,11 +171,13 @@ export function createApi({ env, store }) {
     let b; try { b = JSON.parse(text); } catch { return reply(400, { error: 'Bad request.' }); }
     if (!same(b?.code ?? '', env.INVITE_CODE)) { await new Promise((r) => setTimeout(r, 400)); return reply(401, { error: 'That is not the password.' }); }
     if (route === 'enter') return reply(200, { ok: true });
-    if (!(route in COST)) return reply(404, { error: 'No such door.' });
+    if (route === 'bye') { const id = String(b.call ?? ''); if (/^[\w-]{8,80}$/.test(id)) await hangUp({ id, key: env.OPENAI_API_KEY, store }); return reply(200, { ok: true }); }
+    if (!Object.hasOwn(COST, route)) return reply(404, { error: 'No such door.' });
     if (route !== 'night' && (!b.night?.guests || !Array.isArray(b.night?.rooms))) return reply(400, { error: 'No night.' });
     if ((route === 'talk' || route === 'turn') && ((b.speaker !== 'caller' && !Object.hasOwn(CAST, String(b.speaker))) || !b.night.guests[b.speaker])) return reply(400, { error: 'Nobody there.' });
     if (route === 'talk' && (typeof b.sdp !== 'string' || !b.sdp.startsWith('v=0'))) return reply(400, { error: 'No line.' });
-    if (!(await store.reserve(new Date().toISOString().slice(0, 10), COST[route], Number(env.DAILY_BUDGET_USD) || 15))) return reply(429, { error: 'The hotel is full tonight. Try again tomorrow.' });
+    const cap = budget(env.DAILY_BUDGET_USD), day = new Date().toISOString().slice(0, 10); if (cap === null) return reply(503, { error: 'The hotel is not set up yet.' });
+    if (!(await store.reserve(day, COST[route], cap))) return reply(429, { error: 'The hotel is full tonight. Try again tomorrow.' });
     const key = env.OPENAI_API_KEY;
     try {
       if (route === 'night') { const number = Math.max(1, Math.min(9999, Math.trunc(Number(b.number)) || 1)); const memory = { id: clip(b.memory?.id, 20) || 'guest', past: Array.isArray(b.memory?.past) ? b.memory.past.map((p) => ({ title: clip(p?.title, 60), claim: clip(p?.claim, 120), summary: clip(p?.summary, 200) })) : [] };
@@ -174,11 +187,11 @@ export function createApi({ env, store }) {
       if (route === 'look') { const { data, usage } = await makeLook(b, key); return reply(200, { look: data, usage }); }
       if (route === 'dawn') { const { data, usage } = await makeDawn(b, key); return reply(200, { dawn: data, usage }); }
       if (route === 'picture' && b.room) { const r = b.night.rooms.find((q) => q.id === b.room); if (!r) return reply(400, { error: 'No room.' });
-        const j = await call('/images/generations', { model: MODELS.image, size: '1536x1024', quality: 'medium', output_format: 'jpeg', output_compression: 82, prompt: `${clip(r.name, 60)}: ${clip(r.sense, 140)} In it: ${(r.props ?? []).slice(0, 7).join(', ').replace(/_/g, ' ')}. The place was dreamed up by ${clip(b.night.claim, 200) || 'a stranger'}, and should quietly reflect that. A complete view looking straight ahead at eye level into this place, as if one wall of a room had been taken away: horizon and vanishing point exactly at the vertical middle, floor or ground filling the lower half and running towards the viewer, deep perspective, nobody present, no readable text, no hotel exterior. Painterly illustrated realism, rich atmosphere and its own distinct light, beautiful and calmly impossible, suitable for all ages, filling the canvas edge to edge.` }, { key, timeout: 50000 }); const image = `data:image/jpeg;base64,${j.data[0].b64_json}`; let view = ''; try { view = await describe(image, key); } catch { /* the residents will have to look for themselves */ } return reply(200, { image, view }); }
-      if (route === 'picture') { const j = await call('/images/generations', { model: MODELS.image, size: '1024x1024', quality: 'medium', output_format: 'jpeg', output_compression: 80, prompt: `An aged oil painting hanging in a faded British seaside hotel, filling the canvas edge to edge, no frame, no text. It shows, decades ago and from behind or in silhouette, never a recognisable face: ${clip(b.night.claim, 200) || 'a stranger arriving in the rain'}. Setting: ${clip(b.night.rooms.at(-1)?.name, 60)}. Mood: ${clip(b.night.cards?.tone, 60)}. Painterly, moonlit teal and amber, quietly uncanny, suitable for all ages.` }, { key, timeout: 55000 }); return reply(200, { image: `data:image/jpeg;base64,${j.data[0].b64_json}` }); }
+        const j = await call('/images/generations', { model: MODELS.image, size: '1536x1024', quality: 'medium', output_format: 'jpeg', output_compression: 82, prompt: `${clip(r.name, 60)}: ${clip(r.sense, 140)} In it: ${(r.props ?? []).slice(0, 7).join(', ').replace(/_/g, ' ')}. The place was dreamed up by ${clip(b.night.claim, 200) || 'a stranger'}, and should quietly reflect that. A complete view looking straight ahead at eye level into this place, as if one wall of a room had been taken away: horizon and vanishing point exactly at the vertical middle, floor or ground filling the lower half and running towards the viewer, deep perspective, nobody present, no readable text, no hotel exterior. Painterly illustrated realism, rich atmosphere and its own distinct light, beautiful and calmly impossible, suitable for all ages, filling the canvas edge to edge.` }, { key, timeout: 42000 }); const image = `data:image/jpeg;base64,${j.data[0].b64_json}`; let view = ''; try { view = await describe(image, key); } catch { /* the residents will have to look for themselves */ } return reply(200, { image, view }); }
+      if (route === 'picture') { const j = await call('/images/generations', { model: MODELS.image, size: '1024x1024', quality: 'medium', output_format: 'jpeg', output_compression: 80, prompt: `An aged oil painting hanging in a faded British seaside hotel, filling the canvas edge to edge, no frame, no text. It shows, decades ago and from behind or in silhouette, never a recognisable face: ${clip(b.night.claim, 200) || 'a stranger arriving in the rain'}. Setting: ${clip(b.night.rooms.at(-1)?.name, 60)}. Mood: ${clip(b.night.cards?.tone, 60)}. Painterly, moonlit teal and amber, quietly uncanny, suitable for all ages.` }, { key, timeout: 48000 }); return reply(200, { image: `data:image/jpeg;base64,${j.data[0].b64_json}` }); }
       const r = await call('/live/sessions', { session: { ...liveSession(b), client: { data_channel: { allowed_client_events: ['session.thinking.append', 'session.instructions.append', 'session.close', 'session.input_audio.mute', 'session.input_audio.unmute'], allowed_server_events: 'all' } } }, transport: { type: 'webrtc', sdp: b.sdp } }, { key, timeout: 20000 });
-      return reply(200, { sdp: r.transport.sdp });
-    } catch (e) { console.error(route, e.status ?? '', e.message); return reply(e instanceof UpstreamError && e.status === 429 ? 429 : 502, { error: 'The line went dead. Try again.' }); }
+      const id = r.id ?? r.session?.id; if (id) await store.opened(id, Date.now()); return reply(200, { sdp: r.transport.sdp, call: id });
+    } catch (e) { console.error(route, e.status ?? '', e.message); if (e instanceof UpstreamError && e.refused) await store.reserve(day, -COST[route], Infinity).catch(() => {}); return reply(e instanceof UpstreamError && e.status === 429 ? 429 : 502, { error: 'The line went dead. Try again.' }); }
   };
 }
-export const memoryStore = () => { const spent = {}; return { async reserve(day, usd, cap) { if ((spent[day] ?? 0) + usd > cap) return false; spent[day] = (spent[day] ?? 0) + usd; return true; } }; };
+export const memoryStore = () => { const spent = {}, calls = new Map(); return { spent, async opened(id, at) { calls.set(id, at); }, async closed(id) { const at = calls.get(id); calls.delete(id); return at ?? null; }, async open() { return [...calls].map(([id, at]) => ({ id, at })); }, async reserve(day, usd, cap) { if ((spent[day] ?? 0) + usd > cap) return false; spent[day] = (spent[day] ?? 0) + usd; return true; } }; };

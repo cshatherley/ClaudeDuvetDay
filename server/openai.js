@@ -4,7 +4,8 @@ export class UpstreamError extends Error { constructor(status, message) { super(
 export async function call(path, body, { key, timeout = 45000 }) {
   let r; try { r = await fetch(BASE + path, { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeout) }); }
   catch (e) { throw new UpstreamError(504, e.name === 'TimeoutError' ? 'timed out' : 'could not connect'); }
-  const j = await r.json().catch(() => ({})); if (!r.ok) throw new UpstreamError(r.status, j?.error?.message ?? 'upstream error'); return j;
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new UpstreamError(r.status, j?.error?.message ?? 'upstream error'), { refused: true }); // refused outright, so nothing was bought
+  return j;
 }
 export async function json({ instructions, input, schema, name, key, effort = 'low', timeout }) {
   const r = await call('/responses', { model: MODELS.director, instructions, input, store: false, reasoning: { effort }, text: { format: { type: 'json_schema', name, strict: true, schema } } }, { key, timeout });
