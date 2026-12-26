@@ -74,14 +74,23 @@ const prepare = () => (pending ??= post('night', { number: memory.nights + 1, me
 let hear = null, typed = false, awake = null, heardAt = 0, warned = false;
 async function stayAwake() { try { awake = await navigator.wakeLock?.request('screen'); } catch { /* the screen may dim */ } }
 /** Nobody should be left talking to an empty room, or paying for one. */
-let away; document.addEventListener('visibilitychange', () => { clearTimeout(away); if (document.hidden) away = setTimeout(() => game.call?.end('left'), 12000); else if (state !== 'title') { stayAwake(); context()?.resume(); } });
+let away; document.addEventListener('visibilitychange', () => { clearTimeout(away); if (document.hidden) away = setTimeout(() => game.call?.end('left'), 12000); else if (state !== 'title') { stayAwake(); context()?.resume(); findMic(); } });
 /** Shows the visitor's own voice around the microphone, and says so if nothing at all is coming through. */
+/** Headphones die and phone calls barge in. Find the visitor another microphone without hanging up on anybody. */
+let finding = false, lost = false; const micGone = () => mic && !typed && mic.getAudioTracks()[0]?.readyState !== 'live';
+async function findMic() {
+  if (finding || !micGone()) return; finding = true;
+  try { const fresh = await openMic(); mic = fresh; hear = ear(context(), mic); watchMic(); warned = false; heardAt = performance.now(); await game.call?.rewire(mic); if (state === 'play') toast('Your microphone dropped out, so the hotel found another. Carry on.', 5000); lost = false; }
+  catch { hear = null; if (!lost && state === 'play') toast(`The hotel has lost your microphone. Reconnect one${touch ? '' : ', or press Enter to type'}.`, 9000); lost = true; } finally { finding = false; }
+}
+function watchMic() { mic.getAudioTracks()[0].addEventListener('ended', () => setTimeout(findMic, 400)); }
+navigator.mediaDevices?.addEventListener?.('devicechange', () => setTimeout(findMic, 600));
 function showEar(now) { if (!hear) return; const v = game.muted ? 0 : hear(); $('mic').style.setProperty('--ear', v.toFixed(2)); if (v > 0.02) heardAt = now; if (game.call?.open && !game.muted && !warned && now - Math.max(heardAt, game.callAt) > 15000) { warned = true; toast(`No sound is reaching the hotel. Check your microphone${touch ? '' : ', or press Enter to type'}.`, 8000); } }
 async function begin(useMic) {
   if (state !== 'title' || game.starting) return; game.starting = true; document.activeElement?.blur();
   $('error').textContent = ''; const buttons = document.querySelectorAll('#title button'); buttons.forEach((b) => (b.disabled = true)); startSound(); openSpeaker(context());
   try {
-    code = $('code').value.trim(); await post('enter'); store.set('late.code', code); typing = !useMic; if (useMic) { try { if (!mic || typed || mic.getAudioTracks()[0]?.readyState !== 'live') { mic = await openMic(); hear = ear(context(), mic); } typed = false; } catch { throw new Error('The hotel can\'t hear you. Allow the microphone, or choose to type instead. If you came here from inside another app, open this page in your browser.'); } } else { mic = silentMic(context()); hear = null; typed = true; } stayAwake();
+    code = $('code').value.trim(); await post('enter'); store.set('late.code', code); typing = !useMic; if (useMic) { try { if (!mic || typed || mic.getAudioTracks()[0]?.readyState !== 'live') { mic = await openMic(); hear = ear(context(), mic); watchMic(); } typed = false; } catch { throw new Error('The hotel can\'t hear you. Allow the microphone, or choose to type instead. If you came here from inside another app, open this page in your browser.'); } } else { mic = silentMic(context()); hear = null; typed = true; } stayAwake();
     $('title').classList.add('gone'); arrive();
   } catch (e) { $('title').classList.remove('gone'); $('intro').hidden = true; $('error').textContent = e.message; } finally { game.starting = false; buttons.forEach((b) => (b.disabled = false)); }
 }

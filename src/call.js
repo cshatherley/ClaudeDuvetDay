@@ -23,6 +23,8 @@ export class Call {
   tick() { const v = this.read ? this.read() : 0; this.level += (v - this.level) * (v > this.level ? 0.65 : 0.4); return this.level; }
   volume(v) { if (this.audio) this.audio.volume = Math.max(0, Math.min(1, v)); }
   mute(on) { this.quiet = on; if (this.track) this.track.enabled = !on; }
+  /** Carries on the same conversation through a different microphone. */
+  async rewire(mic) { this.mic = mic; if (this.ended || !this.pc) return; const old = this.track, next = mic.getAudioTracks()[0].clone(); next.enabled = !this.quiet; this.track = next; await this.pc.getSenders().find((s) => s.track?.kind === 'audio' || s.track === old)?.replaceTrack(next); old?.stop(); if (this.ended) next.stop(); }
   event(e) {
     if (e.type === 'session.started') { this.open = true; this.started(); }
     else if (e.type === 'session.input_transcript.delta') this.onText('visitor', e.delta);
