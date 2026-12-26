@@ -113,7 +113,7 @@ export function admitCaller(night, raw) {
 export function gather(night) {
   if (night.gathering) return night.gathering; const all = Object.values(night.guests).filter((g) => GUESTS[g.id]); for (const g of all) { g.where = 'lobby'; g.following = false; }
   const rivals = all.filter((g) => g.id !== 'maureen').sort((a, b) => Number(b.met) - Number(a.met) || a.trust - b.trust); const challenger = rivals[0]?.id ?? null;
-  const sides = Object.fromEntries(rivals.map((g) => [g.id, g.trust >= 3 ? 'with' : g.id === challenger || g.trust <= -2 ? 'against' : 'unsure'])); return (night.gathering = { stage: 'question', speaker: 'maureen', challenger, sides, moved: [] });
+  const sides = Object.fromEntries(rivals.map((g) => [g.id, g.trust >= 3 ? 'with' : g.id === challenger || g.trust <= -2 ? 'against' : 'unsure'])); return (night.gathering = { stage: 'question', speaker: 'maureen', challenger, sides, moved: [], called: [] });
 }
 export const SIDES = ['with', 'against', 'unsure'];
 /** Residents cross the carpet as the argument wins or loses them. At most two at a time, so each one is seen. */
@@ -123,7 +123,11 @@ export function sway(night, moves) {
   return out;
 }
 /** Whoever is least convinced gets the floor. */
-export function objector(night) { const s = night.gathering, by = (side) => Object.keys(s.sides).filter((id) => s.sides[id] === side).sort((a, b) => Number(night.guests[b].met) - Number(night.guests[a].met) || night.guests[a].trust - night.guests[b].trust); return by('against')[0] ?? by('unsure')[0] ?? s.challenger; }
+export function objector(night) { const s = night.gathering, heard = s.called ?? [], by = (side) => Object.keys(s.sides).filter((id) => s.sides[id] === side && !heard.includes(id)).sort((a, b) => Number(night.guests[b].met) - Number(night.guests[a].met) || night.guests[a].trust - night.guests[b].trust); return by('against')[0] ?? by('unsure')[0] ?? (heard.includes(s.challenger) ? null : s.challenger); }
+/** "Priya, do you want to go back?" hands Priya the floor at once. "Priya wants to go back" does not. */
+export function spokenTo(night, text) { const s = night.gathering, tail = String(text ?? '').slice(-160); return Object.keys(s?.sides ?? {}).find((id) => id !== s.speaker && !s.called.includes(id) && new RegExp(`\\b${GUESTS[id].name}\\b,?\\s+(and |so |love,? )?((do|would|are|did|can|could|will|have) you|what|how|why|tell)\\b`, 'i').test(tail)) ?? null; }
+/** Who the question is about, if they live here: they should not be talked over all night and never asked. */
+export function subject(night) { const q = night.question.toLowerCase(); return Object.keys(night.gathering?.sides ?? {}).map((id) => ({ id, at: q.search(new RegExp(`\\b${GUESTS[id].name.toLowerCase()}\\b`)) })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at)[0]?.id ?? null; }
 const names = (ids) => { const n = ids.map((id) => GUESTS[id].name); return n.length < 2 ? n.join('') : `${n.slice(0, -1).join(', ')} and ${n.at(-1)}`; };
 export function stood(night) { const s = night.gathering?.sides; if (!s) return ''; const w = Object.keys(s).filter((id) => s[id] === 'with'), a = Object.keys(s).filter((id) => s[id] === 'against'); return w.length ? `${names(w)} stood with you.${a.length ? ` ${names(a)} did not.` : ''}` : a.length ? `Nobody stood with you. ${names(a)} stood against.` : 'Nobody could make up their minds about you.'; }
 export function drop(night, name) { const i = night.items.findIndex((x) => x.name === name); return i < 0 ? null : night.items.splice(i, 1)[0]; }

@@ -1,5 +1,5 @@
 // The things that happen whether or not the visitor asks for them: callers, incidents, wandering residents, the last word.
-import { admitCaller, applyTurn, gather, objector, sway, GUESTS, hears, nameOf, rng, shuffle } from '../shared/world.js';
+import { admitCaller, applyTurn, gather, objector, spokenTo, subject, sway, GUESTS, hears, nameOf, rng, shuffle } from '../shared/world.js';
 import { play } from './sound.js';
 
 const BEATS = [130, 300, 470]; // seconds into the night
@@ -41,7 +41,8 @@ export class Life {
   /** The whole room listens. Now and then somebody crosses the carpet. */
   async weigh() {
     const { night, game } = this; if (this.weighing || !night.gathering?.sides) return; this.weighing = true; game.unjudged = false;
-    try { const { moves } = await this.post('sway', { night: this.snapshot(), transcript: [...game.all.slice(-14), ...game.log].slice(-14).map(({ who, guest, text }) => ({ who, guest, text })) }); if (night !== this.live() || night.ended) return;
+    try { const { moves, calls_on: on } = await this.post('sway', { night: this.snapshot(), transcript: [...game.all.slice(-14), ...game.log].slice(-14).map(({ who, guest, text }) => ({ who, guest, text })) }); if (night !== this.live() || night.ended) return;
+      const s = night.gathering; if (on && Object.hasOwn(s.sides, on) && on !== s.speaker && !s.called.includes(on) && s.called.length < 2 && s.stage !== 'verdict' && s.stage !== 'done' && !this.closing) s.handTo = on;
       sway(night, moves).forEach((e, i) => setTimeout(() => { if (night !== this.live() || night.ended) return; this.happen(e); game.call?.tell(`Everybody has just seen this: ${e.text}`); }, i * 3600));
     } catch (e) { console.warn('sway', e.message); } finally { this.weighing = false; }
   }
@@ -50,8 +51,18 @@ export class Life {
     const { night, game } = this, s = night.gathering; if (!s || s.stage === 'done') return; const call = game.call; if (!call?.open || game.talking !== s.speaker) return; if (this.stageCall !== call) { this.stageCall = call; this.stageAt = now; this.closing = 0; }
     const mine = game.log.filter((l) => l.who === 'visitor').length, theirs = game.log.filter((l) => l.who === 'guest').length, len = now - this.stageAt, quiet = now - (game.textAt ?? now);
     if (s.stage === 'verdict') { if ((theirs && len > 9000 && quiet > 3000) || len > 40000) { call.end('floor'); s.stage = 'done'; s.speaker = null; night.ended = 'Maureen gave her ruling.'; setTimeout(() => this.dawn(), 2200); } return; }
-    const last = game.log.at(-1), asked = last?.who === 'guest' && /\?\W*$/.test(last.text) && quiet < 12000; /* nobody asks a question and then gives the floor away before it is answered */ const enough = !asked && (mine >= 3 && theirs >= 4 && len > 45000 && quiet > 1800) || (theirs && len > 15000 && quiet > 20000);
-    if (!this.closing && (enough || len > (s.stage === 'question' ? 130000 : 100000))) { this.closing = now; call.direct(s.stage === 'question' && s.challenger ? `Say in a few words that ${nameOf(night, objector(night))} has something to say about that, and give them the floor. Then stop talking.` : 'Finish now, to the visitor, in one short sentence: give way, or stand your ground. Then stop talking.'); }
-    if (this.closing && now - this.closing > 13000 || (this.closing && now - this.closing > 3500 && quiet > 2200)) { this.closing = 0; const next = s.stage === 'question' && s.challenger; call.end('floor'); game.cool = performance.now() + 300; if (next) { s.challenger = objector(night); s.stage = 'challenge'; s.speaker = s.challenger; } else { s.stage = 'verdict'; s.speaker = 'maureen'; play('bell'); this.toast('Maureen has made up her mind.', 5000); } this.happen({ type: 'gather' }, true); }
+    const last = game.log.at(-1), asked = last?.who === 'guest' && /\?\W*$/.test(last.text) && quiet < 12000; /* nobody asks a question and then gives the floor away before it is answered */ const brief = s.stage === 'witness';
+    const enough = !asked && ((brief ? mine >= 2 && theirs >= 2 && len > 24000 : mine >= 3 && theirs >= 4 && len > 45000) && quiet > 1800 || (theirs && len > (brief ? 9000 : 15000) && quiet > (brief ? 9000 : 20000)));
+    if (!s.handTo && !this.closing && s.called.length < 2) { const mineLast = game.log.findLast((l) => l.who === 'visitor'); if (mineLast) s.handTo = spokenTo(night, mineLast.text); }
+    if (!this.closing && (s.handTo || enough || len > { question: 130000, challenge: 100000, witness: 75000 }[s.stage])) { this.closing = now; const o = s.stage === 'question' && !s.handTo && objector(night); call.direct(s.handTo ? `The visitor wants to hear it from ${nameOf(night, s.handTo)}. Say only a few words, such as telling them to go on. Never answer for them. Then stop talking.` : o ? `Say in a few words that ${nameOf(night, o)} has something to say about that, and give them the floor. Then stop talking.` : 'That is your turn over. End on one short, concrete sentence about what you want to happen to the people involved, in words nobody has used yet. Then stop talking.'); }
+    const patience = s.handTo ? [2000, 1200, 6500] : [3500, 2200, 13000]; if (this.closing && now - this.closing > patience[2] || (this.closing && now - this.closing > patience[0] && quiet > patience[1])) { this.closing = 0; call.end('floor'); game.cool = performance.now() + 300; this.passFloor(); }
+  }
+  /** Who speaks next: whoever the visitor turned to, then the objector, then the person it is all about, then Maureen. */
+  passFloor() {
+    const { night } = this, s = night.gathering; let next = s.stage === 'witness' ? s.then : s.stage === 'question' ? 'challenge' : 'verdict', who = s.handTo; s.handTo = null;
+    if (!who && next === 'challenge') { who = objector(night); if (who) { s.stage = 'challenge'; s.speaker = s.challenger = who; this.happen({ type: 'gather' }, true); return; } next = 'verdict'; }
+    if (!who && next === 'verdict' && !s.called.length) { const about = subject(night); if (about && about !== s.challenger) who = about; }
+    if (who) { s.called.push(who); s.then = next; s.stage = 'witness'; s.speaker = who; this.toast(`Everybody looks at ${nameOf(night, who)}.`, 4500); } else { s.stage = 'verdict'; s.speaker = 'maureen'; play('bell'); this.toast('Maureen has made up her mind.', 5000); }
+    this.happen({ type: 'gather' }, true);
   }
 }
