@@ -132,6 +132,7 @@ export function applyTurn(night, turn, speaker, where = 'lobby') {
   }
   for (const a of list(turn?.actions).slice(0, 4)) {
     const no = (why) => refused.push(`${clip(a?.type, 20)}: ${why}`); const room = findRoom(night, a?.target);
+    if (night.gathering && ['move', 'follow', 'grow_room'].includes(a?.type)) { no('everybody is staying in the lobby until this is settled'); continue; }
     switch (a?.type) {
       case 'unlock': case 'lock': {
         if (!room) { no('no such room'); break; } const lock = a.type === 'lock';
