@@ -53,7 +53,7 @@ async function direct({ asked = null, leaving = false, speaker = game.talking, l
 function happen(e, quiet) {
   if (e.type === 'gather') { for (const p of Object.values(hotel.people)) p.seen = ''; return; } if (e.type === 'follow') { toast(e.on ? `${nameOf(night, e.guest)} is coming with you.` : `${nameOf(night, e.guest)} stays behind.`); return; }
   if (e.type === 'give') { play('paper'); toast(`You now have: ${e.item.name}`); pockets(); } else if (e.type === 'take') { pockets(); toast(`You gave up: ${e.item.name}`); } else if (e.type === 'unlock') { play('unlock'); if (!quiet) toast(`Somewhere, a lock turns: ${e.sign}`); } else if (e.type === 'lock') play('unlock');
-  else if (e.type === 'weather') { ambience(night.weather, true); if (night.weather === 'storm') play('thunder'); } else if (e.type === 'sound') play(e.sound); else if (e.type === 'end') setTimeout(() => dawn(), 7000);
+  else if (e.type === 'weather') { ambience(night.weather, true); if (night.weather === 'storm') play('thunder'); } else if (e.type === 'sound') play(e.sound); else if (e.type === 'end') setTimeout(() => dawn(), 7000); else if (e.type === 'muster') { const from = night; setTimeout(() => { if (night === from && state === 'play') life.lastWord(); }, 6000); }
   else if (e.type === 'grow') { e.room.vista ??= 'soon'; paintView(e.room); const d = hotel.addRoom(e.room, hotel.current === 'main' ? game : game.inside?.out ?? { x: 0, z: 3 }); if (d) { hotel.holdDoor(d); play('grow', 0.45); if (!quiet) toast('Something in the corridor has moved.', 6000); paintYou(); } } else if (e.type === 'move') play('footsteps', 0.6);
 }
 /** The hotel saves its best trick until the visitor is looking. */

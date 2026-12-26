@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { makeLayout, buildNight, applyTurn, newMemory, remember, LIMITS, KIT } from '../shared/world.js';
+import { gather, makeLayout, buildNight, applyTurn, newMemory, remember, LIMITS, KIT } from '../shared/world.js';
 const night = () => buildNight({ rooms: [{ sign: '6', locked: true, name: 'Six' }, { sign: '9', name: 'Nine' }, { sign: '12', name: 'Twelve' }], guests: [{ id: 'maureen' }, { id: 'kit', room: 2 }] }, { number: 1, seed: 'a' });
 test('200 layouts are connected, winding, and have space for every door', () => {
   const shapes = new Set();
@@ -14,3 +14,5 @@ test('claims grow rooms up to the limit, only from the kit', () => { const n = n
 test('gossip reaches others, never yourself, and trust is bounded', () => { const n = night(); for (let i = 0; i < 9; i++) applyTurn(n, { trust_change: 50, gossip: [{ to: 'kit', text: 'he is a duke' }, { to: 'maureen', text: 'x' }] }, 'maureen'); assert.equal(n.guests.maureen.trust, 5); assert.equal(n.guests.maureen.knows.length, 0); assert.match(n.guests.kit.knows[0], /Maureen says: he is a duke/); });
 test('garbage from the model cannot break a night', () => { for (const bad of [null, {}, { rooms: 'x', guests: 4 }, { rooms: [null, null], guests: [null, { id: 'zeus' }] }]) { const n = buildNight(bad, { number: 1, seed: 'x' }); assert.ok(n.guests.maureen); assert.ok(n.rooms.length >= 3); assert.ok(n.rooms.some((r) => !r.locked)); applyTurn(n, bad, 'maureen'); applyTurn(n, { actions: [null, {}] }, 'maureen'); } });
 test('only people you met write about you', () => { const n = night(); applyTurn(n, {}, 'maureen'); const m = remember(newMemory(), n, { summary: 's', diaries: [{ id: 'maureen', entry: 'hm' }, { id: 'kit', entry: 'no' }] }); assert.deepEqual(Object.keys(m.guests), ['maureen']); assert.equal(m.nights, 1); });
+
+test('nothing a resident does can skip the gathering', () => { const n = buildNight({}, { number: 1, seed: 's', cards: {} }); const end = () => applyTurn(n, { actions: [{ type: 'end_night', target: '', detail: 'It is settled.' }] }, 'maureen', 'lobby').events.map((e) => e.type); n.elapsed = 200; assert.deepEqual(end(), []); n.elapsed = 500; assert.deepEqual(end(), ['muster']); assert.equal(n.ended, null); gather(n); assert.deepEqual(end(), ['end']); assert.equal(n.ended, 'It is settled.'); });

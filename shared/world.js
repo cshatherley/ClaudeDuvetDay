@@ -152,7 +152,7 @@ export function applyTurn(night, turn, speaker, where = 'lobby') {
         night.rooms.push(made); night.growths++; events.push({ type: 'grow', room: made }); break; }
       case 'sound': if (KIT.sounds.includes(a.target)) events.push({ type: 'sound', sound: a.target }); else no('no such sound'); break;
       case 'fact': { const f = clip(a.detail || a.target, 200); if (f) { night.facts.push(f); night.facts = night.facts.slice(-LIMITS.facts); events.push({ type: 'fact', text: f }); } break; }
-      case 'end_night': if (night.elapsed < 180) { no('too early'); break; } night.ended = clip(a.detail || a.target, 200) || 'You left.'; events.push({ type: 'end', reason: night.ended }); break;
+      case 'end_night': if (!night.gathering) { /* a story that comes to a head early is settled in front of everybody, never skipped */ if (night.elapsed < 300) { no('too early'); break; } events.push({ type: 'muster' }); break; } night.ended = clip(a.detail || a.target, 200) || 'You left.'; events.push({ type: 'end', reason: night.ended }); break;
       default: no('unknown');
     }
   }
@@ -162,7 +162,7 @@ export function applyTurn(night, turn, speaker, where = 'lobby') {
 export const describe = (e, night) => { const sign = e.sign ?? night.rooms.find((r) => r.id === e.room)?.sign; return ({
   unlock: `The door marked "${sign}" is now unlocked.`, lock: `The door marked "${sign}" is now locked.`, lights: `The lights are now: ${e.mood}.`, weather: `Outside: ${e.weather}.`,
   give: `The visitor now has: ${e.item?.name}.`, take: `The visitor no longer has: ${e.item?.name}.`, move: `${nameOf(night, e.guest)} has gone to ${night.rooms.find((r) => r.id === e.to)?.name ?? `the ${e.to}`}.`, follow: e.on ? `${nameOf(night, e.guest)} is now walking with the visitor.` : `${nameOf(night, e.guest)} has stopped following the visitor.`,
-  grow: `A door that was not there before has appeared in the corridor, marked "${e.room?.sign}": ${e.room?.name}.`, sound: `A sound: ${e.sound}.`, fact: `Now true: ${e.text}`, end: `The night ends: ${e.reason}` })[e.type] ?? ''; };
+  grow: `A door that was not there before has appeared in the corridor, marked "${e.room?.sign}": ${e.room?.name}.`, sound: `A sound: ${e.sound}.`, fact: `Now true: ${e.text}`, muster: 'Maureen is about to ring for everybody, so that it can be settled in the lobby.', end: `The night ends: ${e.reason}` })[e.type] ?? ''; };
 
 // ---- memory between nights ----
 /** Rooms the visitor talked into being stay in the hotel. One of them is standing open on each later night. */
