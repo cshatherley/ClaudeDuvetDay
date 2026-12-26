@@ -56,7 +56,7 @@ ${lines(g.knows, 10, 240)}
 - What you remember of tonight with them:
 ${lines(g.notes, 10, 200)}
 
-${back ? `You have met this visitor before, on other nights. Your own diary:\n${lines(m.diary, 6, 460)}\nYour feeling about them: ${clip(m.feeling, 120)}. Bring the past up only as a person would.` : 'You have never met this visitor before tonight.'}
+${back ? `You have met this visitor before, on other nights. Your own diary:\n${lines(m.diary, 6, 460)}\nYour feeling about them: ${clip(m.feeling, 120)}. Bring the past up only as a person would.` : heardOf(memory)}
 
 ${stage(night, id)}What is actually true right now. You cannot change these by saying so:
 ${facts(night, id)}
@@ -115,6 +115,8 @@ async function makeDawn({ night, transcripts }, key) {
     input: `Residents who met the visitor:\n${met.map((g) => `${g.id}: ${CAST[g.id].who}\nWanted: ${clip(g.want, 300)} Trust ended at ${g.trust}. Remembers:\n${lines(g.notes, 10, 200)}\nHeard:\n${lines(g.knows, 10, 240)}`).join('\n\n')}\n\n${night.guests.caller?.met ? `The visitor also spoke to ${clip(night.guests.caller.name, 40)} (${clip(night.guests.caller.who, 200)}). ${clip(night.guests.caller.notes?.join(' '), 400)}\n\n` : ''}The truth: ${clip(night.truth, 500)}\nVisitor claimed: ${clip(night.claim, 200) || 'nothing'}\nThe question to settle: ${clip(night.question, 160)}\nEnded: ${clip(night.ended, 200)}\n${facts(night, '')}\n\nWhat was said:\n${(transcripts ?? []).slice(-60).map((t) => `${t.who === 'visitor' ? 'VISITOR' : t.guest ? nameOf(night, t.guest) : 'RESIDENT'}: ${clip(t.text, 300)}`).join('\n')}` });
 }
 
+/** The hotel gossips: somebody new to the visitor has still heard about them. */
+const heardOf = (memory) => { const past = (Array.isArray(memory?.past) ? memory.past : []).slice(-3).filter((p) => p?.summary); return past.length ? `You have never spoken to this visitor yourself, but they have stayed here before and the hotel gossips. What has gone round about them, third hand:\n${past.map((p) => `- ${p.claim ? `They called themselves ${clip(p.claim, 120)}. ` : ''}${clip(p.summary, 240)}`).join('\n')}\nYou are curious about them, and may have one detail slightly wrong. If they say they have been before, you know it is true.` : 'You have never met this visitor before tonight.'; };
 const sofar = (night) => `Night: ${clip(night.title, 60)}. What is really going on: ${clip(night.truth, 500)}\nTo be settled by dawn: ${clip(night.question, 160)}\nTone: ${clip(night.cards?.tone, 60)}\nThe visitor has been claiming: ${clip(night.claim, 200) || 'nothing yet'}\nResidents:\n${Object.values(night.guests).filter((g) => GUESTS[g.id]).map((g) => `- ${g.id}: wants ${clip(g.want, 200)} Mood ${clip(g.mood, 80)}. ${g.met ? `Remembers of the visitor tonight: ${clip(g.notes?.slice(-3).join(' '), 400) || 'little'}` : 'Has not met the visitor.'}`).join('\n')}\n${facts(night, '')}`;
 
 /** Something happens without the visitor asking. The game chooses which kind, so nights are not all phone calls. */
