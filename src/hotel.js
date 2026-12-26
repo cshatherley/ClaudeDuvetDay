@@ -28,7 +28,7 @@ export class Hotel {
     this.layout = makeLayout(night.seed); this.slots = [...this.layout.slots]; const r = rng(`look${night.seed}`); this.theme = ['teal', 'red', 'green'][Math.floor(r() * 3)]; this.r = r;
     this.main = this.zone('main', 0); this.buildLobby(); this.buildCorridor(); for (const room of night.rooms) this.addRoom(room);
     for (const id of Object.keys(night.guests)) if (GUESTS[id]) this.addPerson(id);
-    this.hangPast();
+    this.hangPast(); const m = this.people.maureen; if (night.cards?.reversed && m && night.guests.maureen.where === 'lobby') { this.put(m, { zone: 'main', x: 0, z: 8.5 }); m.path = [{ x: -1.2, z: 6.4 }, { x: -2.6, z: 4.35 }]; } // tonight you are on duty, and she is the one who is late
     this.pool = Array.from({ length: 9 }, () => { const l = new T.PointLight('#ffb870', 0, 11, 1.7); this.root.add(l); return l; });
     this.hemi = new T.HemisphereLight('#8a7a68', '#1c1a1e', 0.55); this.root.add(this.hemi); this.show('main');
   }
@@ -62,7 +62,7 @@ export class Hotel {
     for (const s of [-1, 1]) { const w = W / 2 - CELL / 2, x = s * (CELL / 2 + w / 2); this.wall(z, w, HH - 1.1, surface(WALL[this.theme], w, HH - 1.1), x, 1.1 + (HH - 1.1) / 2, 0, 0); this.wall(z, w, 1.1, surface(['panel', '#ffffff', 1.1], w, 1.1), x, 0.55, 0, 0); const post = new T.Mesh(new T.BoxGeometry(0.18, HH, 0.22), mat('#4a2c1a')); post.position.set(s * 1.55, HH / 2, 0.05); z.group.add(post); }
     const lintel = new T.Mesh(new T.BoxGeometry(CELL + 0.3, HH - H + 0.2, 0.2), mat('#4a2c1a')); lintel.position.set(0, H + (HH - H) / 2, 0.05); z.group.add(lintel);
     // the desk, angled so Maureen sees the front door
-    const wood = surface(['panel', '#ffffff', 1.15], 3, 1.15), desk = new T.Mesh(new T.BoxGeometry(3, 1.08, 0.6), wood); desk.position.set(-2.9, 0.54, 3); z.group.add(desk); const top = new T.Mesh(new T.BoxGeometry(3.2, 0.06, 0.78), mat('#5a3520', { roughness: 0.62 })); top.position.set(-2.9, 1.1, 3); z.group.add(top); this.blocks.main.push([-5, -1.35, 0.4, 3.45]);
+    const wood = surface(['panel', '#ffffff', 1.15], 3, 1.15), desk = new T.Mesh(new T.BoxGeometry(3, 1.08, 0.6), wood); desk.position.set(-2.9, 0.54, 3); z.group.add(desk); const top = new T.Mesh(new T.BoxGeometry(3.2, 0.06, 0.78), mat('#5a3520', { roughness: 0.62 })); top.position.set(-2.9, 1.1, 3); z.group.add(top); this.blocks.main.push(this.night.cards?.reversed ? [-4.45, -1.35, 2.65, 3.35] : [-5, -1.35, 0.4, 3.45]);
     const rack = texture('p/keyrack'), keys = plane(2.5, 2.5 / SHAPE.keyrack, new T.MeshStandardMaterial({ map: rack, emissiveMap: rack, emissive: '#ffffff', emissiveIntensity: 0.12, transparent: true, alphaTest: 0.35, roughness: 1 })); keys.position.set(-3.1, 2, 0.05); z.group.add(keys);
     const bell = new T.Mesh(new T.SphereGeometry(0.07, 16, 8, 0, 7, 0, 1.6), mat('#d0a850', { metalness: 0.9, roughness: 0.2 })); bell.position.set(-1.9, 1.13, 3.1); z.group.add(bell); this.bell = bell;
     const book = new T.Mesh(new T.BoxGeometry(0.5, 0.04, 0.34), mat('#e6dcc0')); book.position.set(-2.7, 1.15, 3.1); book.rotation.y = 0.1; const pages = plane(0.54, 0.36, new T.MeshStandardMaterial({ map: texture('ledger'), roughness: 0.9 })); pages.rotation.x = -Math.PI / 2; pages.position.y = 0.022; book.add(pages); z.group.add(book);
@@ -72,7 +72,7 @@ export class Hotel {
     this.prop(z, 'armchair', 3.6, 6.6, -2.2); this.prop(z, 'armchair', 3.7, 4.6, -1.1); this.prop(z, 'table', 4.35, 7.75, 0); this.dress(z, 'fireplace', 4.99, 5.6, -Math.PI / 2); this.blocks.main.push([4.55, 5, 4.7, 6.5]); this.dress(z, 'chandelier', 0, 5.2, 0, false); this.dress(z, 'gull', -4.99, 1.7, Math.PI / 2, true, 'the stuffed gull'); this.dress(z, 'coatstand', -4.3, 0.55, 0.6, false, 'coat_stand'); this.prop(z, 'clock', 4.98, 2.4, -Math.PI / 2); this.prop(z, 'flowers', ...(this.memory.keepsakes?.length ? [-4.45, 8.4, 0] : [3.9, 0.6, 0])); this.prop(z, 'umbrellas', 1.6, 8.5, 0); this.prop(z, this.r() < 0.5 ? 'piano' : 'fish_tank', -4.98, 6.6, Math.PI / 2);
     this.prop(z, 'phone', -4.98, 4.15, Math.PI / 2); this.spots = { phone: { x: -4.55, z: 4.15 }, door: { x: 0, z: 8.6 }, book: { x: -2.7, z: 3.1 }, bell: { x: -1.9, z: 3.1 } }; if (this.memory.keepsakes?.length) this.buildShelf(z); else this.painting(z, 2.9, 1.95, 0.01, 0, 'painting-4', 1.1); this.painting(z, 4.99, 2.5, 5.6, -Math.PI / 2, `painting-${1 + Math.floor(this.r() * 3)}`, 1.1);
     this.sconce(z, -4.97, 2.2, 5.3, Math.PI / 2, '#ffb870', 0.7); this.sconce(z, 4.97, 2.2, 7.6, -Math.PI / 2); this.sconce(z, 1.85, 2.2, 0.03, 0); this.sconce(z, -1.75, 2.2, 0.03, 0, '#ffc480', 1.1); this.sconce(z, 1.3, 2.3, D - 0.03, Math.PI, '#ffb870', 0.9);
-    z.lights.push({ pos: new T.Vector3(-2.6, 2.3, 3.9), color: new T.Color('#ffc98c'), power: 0.8, bulbs: [], seed: 3 }, { pos: new T.Vector3(0, 2.3, 5.2), color: new T.Color('#ffcf98'), power: 1.2, bulbs: [], seed: 5 }, { pos: new T.Vector3(4.2, 0.7, 5.6), color: new T.Color('#ff8a3c'), power: 0.8, bulbs: [], seed: 9, fire: true });
+    z.lights.push({ pos: new T.Vector3(-2.6, 2.3, 3.9), color: new T.Color('#ffc98c'), power: 0.8, bulbs: [], seed: 3, extra: true }, { pos: new T.Vector3(0, 2.3, 5.2), color: new T.Color('#ffcf98'), power: 1.2, bulbs: [], seed: 5 }, { pos: new T.Vector3(4.2, 0.7, 5.6), color: new T.Color('#ff8a3c'), power: 0.8, bulbs: [], seed: 9, fire: true, extra: true });
   }
   wallAt({ x, z, side }) { const cx = x * CELL, cz = z * CELL - CELL / 2, h = CELL / 2; return [[cx, cz - h, 0], [cx + h, cz, -Math.PI / 2], [cx, cz + h, Math.PI], [cx - h, cz, Math.PI / 2]][side]; }
   buildCorridor() {
@@ -137,7 +137,7 @@ export class Hotel {
   cellAt([cx, cz]) { return { x: cx * CELL, z: cz * CELL - CELL / 2 }; }
   spot(id, where) {
     const n = GUEST_IDS.indexOf(id) - 1; if (this.night.gathering) { const all = Object.values(this.night.guests).filter((g) => GUESTS[g.id] && g.id !== 'maureen'); const i = all.findIndex((g) => g.id === id); if (id === this.night.gathering.speaker) return { zone: 'main', x: 0.05, z: 4.7 }; return id === 'maureen' ? { zone: 'main', x: -0.55, z: 3.9 } : { zone: 'main', x: [0.75, -1.75, 1.9, -2.8][i] ?? 2.8, z: [3.6, 4.35, 4.2, 5.2][i] ?? 5 }; }
-    if (where === 'lobby') { if (id === 'maureen') return { zone: 'main', x: -2.9, z: 2.25 }; const [x, z] = [[2.4, 3.2], [2.3, 6.9], [-3.2, 5.9], [1.9, 1.5], [-2.2, 7.6]][n % 5]; return { zone: 'main', x, z }; }
+    if (where === 'lobby') { if (id === 'maureen') return this.night.cards?.reversed ? { zone: 'main', x: -2.6, z: 4.35 } : { zone: 'main', x: -2.9, z: 2.25 }; const [x, z] = [[2.4, 3.2], [2.3, 6.9], [-3.2, 5.9], [1.9, 1.5], [-2.2, 7.6]][n % 5]; return { zone: 'main', x, z }; }
     if (where === 'corridor') { const c = this.layout.cells; const p = this.cellAt(c[Math.min(c.length - 1, 3 + ((n * 2) % 9))]); return { zone: 'main', x: p.x + 0.55, z: p.z - 0.4 }; }
     const i = Object.values(this.night.guests).filter((g) => g.where === where).findIndex((g) => g.id === id); return { zone: this.zones[where] ? where : 'main', x: [-0.9, 0.6, -2][i] ?? 1.6, z: [0.75, 0.2, 1.8][i] ?? 1.6 };
   }
@@ -172,7 +172,7 @@ export class Hotel {
   }
   update(time, dt, cam, mood, talking) {
     const z = this.zones[this.current], local = cam.clone(); local.x -= z.x; if (this.trailZone !== this.current) { this.trail = []; this.trailZone = this.current; } this.you = { x: local.x, z: local.z }; const lt = this.trail.at(-1); if (!lt || Math.hypot(lt.x - local.x, lt.z - local.z) > 0.35) { this.trail.push({ ...this.you }); if (this.trail.length > 60) this.trail.shift(); } const flick = (s) => (mood === 'flicker' ? (Math.sin(time * 23 + s) * Math.sin(time * 7.1 + s * 3) > 0.35 ? 0.1 : 1) : 1); const k = { normal: 1, dim: 0.4, flicker: 0.95, red: 0.8, out: 0.05 }[mood] ?? 1;
-    const near = z.lights.map((l) => ({ l, d: l.pos.distanceToSquared(local) })).sort((a, b) => a.d - b.d).slice(0, this.pool.length);
+    const near = z.lights.filter((l) => !l.extra || this.pool.length > 6).map((l) => ({ l, d: l.pos.distanceToSquared(local) })).sort((a, b) => a.d - b.d).slice(0, this.pool.length);
     this.pool.forEach((p, i) => { const q = near[i]; if (!q) { p.intensity = 0; return; } const l = q.l; p.position.set(l.pos.x + z.x, l.pos.y, l.pos.z); mood === 'red' ? p.color.set('#ff4030') : p.color.copy(l.color); const edge = Math.min(1, Math.max(0, (13 - Math.sqrt(q.d)) / 4)); p.intensity = 8.5 * l.power * (l.fire ? 0.85 + Math.sin(time * 11) * 0.08 + Math.sin(time * 6.1 + 2) * 0.09 : k) * (l.fire ? 1 : flick(l.seed)) * edge * (0.96 + Math.sin(time * 9 + l.seed) * 0.02); });
     for (const l of z.lights) for (const b of l.bulbs) b.emissiveIntensity = 2.2 * k * flick(l.seed); this.hemi.intensity = (this.current === 'main' ? 0.85 : 1.5) * Math.max(0.28, k); this.hemi.color.set(this.current === 'main' ? '#8a7a68' : z.ambient ?? '#8a7a68'); if (this.current !== 'main') this.hemi.color.multiplyScalar(2);
     const view = this.zones[this.current]?.view; if (view?.map?.image) { view.shown = Math.min(1, (view.shown ?? 0) + dt / 1.8); view.color.setScalar(view.shown * (mood === 'out' ? 0.3 : mood === 'dim' ? 0.6 : 0.95)); }
@@ -182,5 +182,7 @@ export class Hotel {
     for (const { card, prop } of z.cards ?? []) { face(card, prop, local.x, local.z); card.userData.mat.emissiveIntensity = card.userData.glow * (card.userData.glow > 0.35 ? 0.94 + Math.sin(time * 7.3 + prop.position.x * 5) * 0.06 : Math.max(0.35, k)); }
     animate(z.group, time, dt);
   }
+  /** Phones and tired computers: fewer lamps at once, and none of the ones that are only there to be pretty. */
+  fewerLamps() { for (const l of this.pool.splice(6)) { this.root.remove(l); l.dispose(); } }
   dispose() { this.scene.remove(this.root); this.root.traverse((o) => { o.geometry?.dispose(); }); }
 }
