@@ -10,7 +10,7 @@ export class Life {
   tick(now) {
     const { night, game, hotel } = this; if (night.ended) return;
     if (this.ring) { const r = this.ring; const far = hotel.current !== 'main' ? 0.35 : Math.max(0.3, 1 - Math.hypot(hotel.spots[r.at].x - game.x, hotel.spots[r.at].z - game.z) / 22); if (now > r.sound) { play(r.at === 'phone' ? 'phone' : 'knock', far); r.sound = now + (r.at === 'phone' ? 4600 : 5200); } if (now > r.until) { this.ring = null; for (const g of Object.values(night.guests)) if (g.where === 'lobby') hears(night, g.id, `${r.at === 'phone' ? 'The telephone rang for the visitor' : 'Somebody knocked for the visitor'} and they never answered.`); this.toast(r.at === 'phone' ? 'The telephone gives up.' : 'Whoever it was has gone.'); } }
-    if (night.gathering) return;
+    if (night.gathering) { this.summon(now); return; }
     if (this.t > GATHER_AT && !this.ring && game.talking !== 'caller') { this.lastWord(); return; }
     if (!this.ring && !this.busy && this.next < BEATS.length && this.t > BEATS[this.next] + this.shift && this.t < GATHER_AT - 70 && game.talking !== 'caller') this.beat(this.kinds[this.next++]);
     if (this.t > this.wander) { this.wander = this.t + 60 + Math.random() * 60; this.stroll(); }
@@ -31,7 +31,12 @@ export class Life {
     const places = ['lobby', 'corridor', ...night.rooms.filter((r) => !r.locked).map((r) => r.id)].filter((p) => p !== g.where); const locked = night.rooms.find((r) => r.id === g.where)?.locked; if (!locked) g.where = places[Math.floor(Math.random() * places.length)];
   }
   lastWord() {
-    const { night, game } = this; if (night.gathering) return; const g = gather(night); this.ring = null; game.call?.end('bell'); play('bell'); setTimeout(() => play('bell'), 900); this.stageAt = 0; this.said = 0; game.cool = performance.now() + 2500; this.toast(`Maureen is ringing for everybody. ${night.question}`, 11000); this.happen({ type: 'gather', g }, true);
+    const { night, game } = this; if (night.gathering) return; const g = gather(night); this.ring = null; game.call?.end('bell'); play('bell'); setTimeout(() => play('bell'), 900); this.stageAt = 0; this.said = 0; this.rangAt = performance.now(); this.rings = 0; game.cool = performance.now() + 2500; this.toast(`Maureen is ringing for everybody. ${night.question}`, 11000); this.happen({ type: 'gather', g }, true);
+  }
+  /** Nobody misses the last word by dawdling: the bell goes again, and then Maureen comes and gets them. */
+  summon(now) {
+    const { night, game, hotel } = this, s = night.gathering; if (s.stage === 'done' || game.call || game.passing || document.hidden || !document.getElementById('paper').hidden) { this.rangAt = now; return; } if (hotel.current === 'main' && game.z > 0.5 && game.z < 8.5) { this.rangAt = now; return; }
+    if (now - this.rangAt < 15000) return; this.rangAt = now; play('bell'); if (++this.rings === 1) this.toast('The bell again. They are all waiting for you in the lobby.', 8000); else this.fetch();
   }
   /** While the room is gathered, moves the floor from Maureen to the challenger to the verdict. */
   court(now) {
