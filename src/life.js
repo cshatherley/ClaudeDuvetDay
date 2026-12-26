@@ -41,8 +41,10 @@ export class Life {
   /** While the room is gathered, moves the floor from Maureen to the challenger to the verdict. */
   court(now) {
     const { night, game } = this, s = night.gathering; if (!s || s.stage === 'done') return; const call = game.call; if (!call?.open || game.talking !== s.speaker) return; if (this.stageCall !== call) { this.stageCall = call; this.stageAt = now; this.closing = 0; }
-    const mine = game.log.filter((l) => l.who === 'visitor').length, theirs = game.log.filter((l) => l.who === 'guest').length, len = now - this.stageAt, quiet = now - (game.textAt ?? now); const enough = mine >= 3 && theirs >= 4 && len > 45000 && quiet > 1800;
+    const mine = game.log.filter((l) => l.who === 'visitor').length, theirs = game.log.filter((l) => l.who === 'guest').length, len = now - this.stageAt, quiet = now - (game.textAt ?? now);
+    if (s.stage === 'verdict') { if ((theirs && len > 9000 && quiet > 3000) || len > 40000) { call.end('floor'); s.stage = 'done'; s.speaker = null; night.ended = 'Maureen gave her ruling.'; setTimeout(() => this.dawn(), 2200); } return; }
+    const enough = (mine >= 3 && theirs >= 4 && len > 45000 && quiet > 1800) || (theirs && len > 15000 && quiet > 20000);
     if (!this.closing && (enough || len > (s.stage === 'question' ? 130000 : 100000))) { this.closing = now; call.direct(s.stage === 'question' && s.challenger ? `Say in a few words that ${nameOf(night, s.challenger)} has something to say about that, and give them the floor. Then stop talking.` : 'Say one last short thing about where this leaves you. Then stop talking.'); }
-    if (this.closing && now - this.closing > 7500 || (this.closing && now - this.closing > 3500 && quiet > 2200)) { this.closing = 0; const next = s.stage === 'question' && s.challenger; call.end('floor'); game.cool = performance.now() + 300; if (next) { s.stage = 'challenge'; s.speaker = s.challenger; this.happen({ type: 'gather' }, true); } else { s.stage = 'done'; s.speaker = null; night.ended = 'The visitor had the last word.'; setTimeout(() => this.dawn(), 1500); } }
+    if (this.closing && now - this.closing > 7500 || (this.closing && now - this.closing > 3500 && quiet > 2200)) { this.closing = 0; const next = s.stage === 'question' && s.challenger; call.end('floor'); game.cool = performance.now() + 300; if (next) { s.stage = 'challenge'; s.speaker = s.challenger; } else { s.stage = 'verdict'; s.speaker = 'maureen'; play('bell'); this.toast('Maureen has made up her mind.', 5000); } this.happen({ type: 'gather' }, true); }
   }
 }
