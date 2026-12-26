@@ -1,17 +1,21 @@
 # You're Late
 
-A first-person game you play by talking. It is two in the morning, it is raining, and the woman on the desk of a hotel that closed years ago says you're late. Whoever you say you are becomes the story.
+A first-person game you play by talking. It is two in the morning, it is raining, and the woman on the desk of a hotel that closed years ago says you're late. Whoever you say you are becomes the story: describe somewhere, and the hotel grows a door to it, paints what is behind it, and keeps it for your next visit. Before dawn everybody gathers and you argue the night's question aloud.
 
 ## How it works
 
 | Part | Where | What it does |
 | --- | --- | --- |
 | The facts | `shared/world.js` | Doors, objects, who is where, who has heard what. Characters can say anything, but only this changes what is true. |
-| The people | `server/cast.js` | Six personas. No scripts. |
-| The cards | `server/decks.js` | Every night is dealt an occasion, a twist, a tone and an object. A deck is used up before any card repeats. |
+| The people | `server/cast.js` | Ten residents. Personas, no scripts. |
+| The cards | `server/decks.js` | Every night is dealt an occasion, a twist, a tone, an object, two strange places, rare furniture and a way for Maureen to greet you. A deck is used up before any card repeats. |
+| The views | `public/art/v`, `server/views.js` | A painting for every strange place, and a sentence on what is in it so the residents know. |
 | The server | `server/api.js` | Writes personas, sets up nights, decides consequences, writes diaries at dawn. Holds the OpenAI key. |
 | The hotel | `src/hotel.js`, `src/props.js` | Builds a different winding corridor every night, and grows rooms from what you say. |
-| The game | `src/game.js`, `src/call.js` | Walking, talking, dawn. |
+| The game | `src/game.js`, `src/call.js` | Walking, talking, dawn, the postcard. |
+| What happens to you | `src/life.js` | Phone calls, knocks at the door, incidents, wandering residents, the last word. |
+| Outside | `src/street.js` | The seafront where nights begin and end. |
+| Sound | `src/sound.js`, `src/score.js` | Effects, weather, and a piano that writes each night its own tune. Nothing is recorded. |
 
 Live voices use `gpt-live-1.1`, pinned on purpose. Do not move it to 1.2 without listening to it first.
 
@@ -39,4 +43,6 @@ A link ending `?key=PASSWORD` fills the password in.
 
 ## Check it
 
-`npm test` runs the rules. `node tools/forty.mjs 40` plays forty nights with a simulated visitor, using real credit. `node tools/probe.mjs` measures how quickly Maureen stops when interrupted.
+`npm test` runs the rules. `node tools/forty.mjs 40` plays forty nights with a simulated visitor, using real credit. `node tools/probe.mjs` measures how quickly Maureen stops when interrupted. `node tools/lastword.mjs court` argues a whole last word with real voices.
+
+To add a strange place, add it to the end of the `place` deck, then run `node tools/vistas.mjs`, `python3 tools/prep-art.py` and `node tools/describe.mjs`.
