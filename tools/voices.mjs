@@ -1,0 +1,10 @@
+// A short real voiced conversation with each resident named (or all but Maureen), side by side.
+import { LiveCall, speech } from './live-client.mjs'; import { persona } from '../server/api.js'; import { CAST } from '../server/cast.js'; import { buildNight, newMemory } from '../shared/world.js';
+const ids = process.argv.slice(2).length ? process.argv.slice(2) : ['desmond', 'nerys', 'colin', 'bev', 'kit'];
+const guests = ids.map((id) => ({ id, room: 0, want: 'You want the visitor to help you move the lobby piano to the window before four o\'clock.', secret: 'You scratched it yourself.', mood: 'fidgety', opinion: 'Maureen will say no.', opening: 'measuring a doorway with a tie' }));
+const night = buildNight({ title: 'The Piano', truth: '', expected: '', weather: 'rain', rooms: [], guests }, { number: 1, seed: 'voices', cards: {} });
+const lines = [await speech('Oh, hello. I\'m the piano tuner. I only work underwater.'), await speech('Well, who scratched it, then?')];
+await Promise.all(ids.map(async (id) => { if (!night.guests[id]) return console.log(id, 'NOT IN NIGHT'); const t = Date.now(); let first; const live = new LiveCall({ model: 'gpt-live-1.1', instructions: persona(night, newMemory(), id), speech_eagerness: CAST[id].eagerness, delegation: { type: 'client' }, audio: { output: { voice: CAST[id].voice } }, input: [{ type: 'message', role: 'developer', content: [{ type: 'input_text', text: 'The visitor has just come over to you. Speak first, now, in English, one short sentence. Then stop and listen.' }] }] });
+  live.on((e) => { if (/audio/.test(e.type)) first ??= Date.now() - t; if (e.type === 'error') console.log(id, 'ERROR', JSON.stringify(e).slice(0, 300)); });
+  try { await live.ready; await live.quiet(1200, 9000); for (const pcm of lines) { live.say(pcm); await new Promise((r) => setTimeout(r, 1200)); await live.quiet(2000, 14000); } console.log(`\n== ${id} (${CAST[id].voice}) first sound ${first} ms\n${live.transcript().map((l) => `${l.who}: ${l.text}`).join('\n')}`); } catch (e) { console.log(id, 'FAILED', e.message); } live.close(); }));
+process.exit(0);
