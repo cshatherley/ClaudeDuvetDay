@@ -91,7 +91,7 @@ Return: title (evocative, under five words); truth (what is really going on, in 
 
 /** One sentence on what is in a view, so the residents can talk about what the visitor is looking at. */
 async function describe(image, key) {
-  const r = await call('/responses', { model: MODELS.director, store: false, reasoning: { effort: 'low' }, input: [{ role: 'user', content: [{ type: 'input_text', text: 'In one plain sentence of at most 32 words, British English, say what somebody standing here would see: the kind of place, the light, and above all the strange specific details and any animals. No commentary, no mention of a painting or image.' }, { type: 'input_image', image_url: image, detail: 'low' }] }] }, { key, timeout: 7000 });
+  const r = await call('/responses', { model: MODELS.director, store: false, reasoning: { effort: 'low' }, input: [{ role: 'user', content: [{ type: 'input_text', text: 'In one plain sentence of at most 32 words, British English, say what somebody standing here would see: the kind of place, the light, and above all the strange specific details, with any animals that are there. Say only what is present, never what is missing. No commentary, no mention of a painting or image.' }, { type: 'input_image', image_url: image, detail: 'low' }] }] }, { key, timeout: 7000 });
   return clip(r.output?.flatMap((o) => o.content ?? []).find((c) => c.type === 'output_text')?.text, 260);
 }
 
