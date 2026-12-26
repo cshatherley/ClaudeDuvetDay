@@ -20,3 +20,8 @@ print(len(os.listdir('public/art')), 'files', sum(os.path.getsize('public/art/' 
 from PIL import ImageFilter
 for n in ['priya', 'priya-talk', 'priya-warm', 'priya-cross']:
     p = f'public/art/{n}.webp'; im = Image.open(p).convert('RGBA'); box = (0, 962, 683, 1008); part = im.crop(box); a = part.getchannel('A'); soft = part.convert('RGB').filter(ImageFilter.MedianFilter(17)).convert('RGBA'); soft.putalpha(a); im.paste(soft, box); im.save(p, quality=88)
+import glob
+os.makedirs('public/art/v', exist_ok=True)
+for f in glob.glob('art/raw/v/[0-9]*.png'):
+    o = 'public/art/v/' + os.path.basename(f)[:-4] + '.webp'
+    if not os.path.exists(o) or os.path.getmtime(o) < os.path.getmtime(f): Image.open(f).convert('RGB').save(o, quality=80)

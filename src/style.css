@@ -26,3 +26,4 @@ h1{font-weight:400;font-size:clamp(3.4rem,11vw,7rem);line-height:.92;letter-spac
 @media(max-width:600px){#cap{bottom:calc(86px + env(safe-area-inset-bottom));font-size:1.03rem}#title{background:linear-gradient(0deg,#07090df7 45%,#07090d55),url(/art/painting-3.webp) center 20%/cover}#typebox{left:16px;transform:none;width:calc(100vw - 180px)}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important}}
 #paper-actions:empty{display:none}#paper-actions{margin:1.4rem 0 0}#paper-actions button{background:var(--wine);color:#fff}#paper-actions button:hover{background:#94303e}#paper-text{white-space:pre-line;max-height:52vh;overflow:auto}#card-settled{margin:1rem 0 0}#card-settled:empty{display:none}
+#photo{margin:0 0 1.5rem}#photo img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover}#photo figcaption{font-size:.95rem;font-style:italic;color:#6a5a45;margin-top:.5rem}

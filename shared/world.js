@@ -163,6 +163,12 @@ export const describe = (e, night) => { const sign = e.sign ?? night.rooms.find(
   grow: `A door that was not there before has appeared in the corridor, marked "${e.room?.sign}": ${e.room?.name}.`, sound: `A sound: ${e.sound}.`, fact: `Now true: ${e.text}`, end: `The night ends: ${e.reason}` })[e.type] ?? ''; };
 
 // ---- memory between nights ----
+/** Rooms the visitor talked into being stay in the hotel. One of them is standing open on each later night. */
+export function reopen(night, memory) {
+  const kept = list(memory?.rooms); if (!kept.length || night.rooms.length >= LIMITS.rooms) return null; const k = kept[(night.number + kept.length) % kept.length];
+  const room = { ...cleanRoom({ ...k, note: '', find: null }, night.rooms.length), locked: false, find: null, vista: 'kept', view: clip(k.view, 260), madeOn: k.night };
+  night.rooms.push(room); night.facts.push(`"${room.sign}" (${room.name}) was not in the hotel until the visitor described it into being on their night ${k.night}, when they said they were ${clip(k.claim, 90)}. It has been here ever since. Residents have been using it.`); return { room, image: k.image };
+}
 export const newMemory = () => ({ v: 1, id: Math.random().toString(36).slice(2, 10), nights: 0, guests: {}, past: [], keepsakes: [], portraits: [], callers: [] });
 export function remember(memory, night, dawn) {
   memory.nights = Math.max(memory.nights, night.number);
