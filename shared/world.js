@@ -112,12 +112,24 @@ export function admitCaller(night, raw) {
 /** Calls everyone to the lobby for the last word. The challenger is whoever likes the visitor least of those they have met. */
 export function gather(night) {
   if (night.gathering) return night.gathering; const all = Object.values(night.guests).filter((g) => GUESTS[g.id]); for (const g of all) { g.where = 'lobby'; g.following = false; }
-  const rivals = all.filter((g) => g.id !== 'maureen').sort((a, b) => Number(b.met) - Number(a.met) || a.trust - b.trust); return (night.gathering = { stage: 'question', speaker: 'maureen', challenger: rivals[0]?.id ?? null });
+  const rivals = all.filter((g) => g.id !== 'maureen').sort((a, b) => Number(b.met) - Number(a.met) || a.trust - b.trust); const challenger = rivals[0]?.id ?? null;
+  const sides = Object.fromEntries(rivals.map((g) => [g.id, g.trust >= 3 ? 'with' : g.id === challenger || g.trust <= -2 ? 'against' : 'unsure'])); return (night.gathering = { stage: 'question', speaker: 'maureen', challenger, sides, moved: [] });
 }
+export const SIDES = ['with', 'against', 'unsure'];
+/** Residents cross the carpet as the argument wins or loses them. At most two at a time, so each one is seen. */
+export function sway(night, moves) {
+  const s = night.gathering; if (!s?.sides || night.ended) return []; const out = [];
+  for (const m of list(moves)) { if (out.length >= 2 || !Object.hasOwn(s.sides, String(m?.id)) || !SIDES.includes(m.side) || s.sides[m.id] === m.side) continue; s.sides[m.id] = m.side; const e = { type: 'side', guest: m.id, side: m.side, text: clip(m.why, 160) }; s.moved = [...s.moved, `${GUESTS[m.id].name} went ${m.side === 'with' ? 'over to the visitor' : m.side === 'against' ? 'against the visitor' : 'back to undecided'}: ${e.text}`].slice(-8); out.push(e); }
+  return out;
+}
+/** Whoever is least convinced gets the floor. */
+export function objector(night) { const s = night.gathering, by = (side) => Object.keys(s.sides).filter((id) => s.sides[id] === side).sort((a, b) => Number(night.guests[b].met) - Number(night.guests[a].met) || night.guests[a].trust - night.guests[b].trust); return by('against')[0] ?? by('unsure')[0] ?? s.challenger; }
+const names = (ids) => { const n = ids.map((id) => GUESTS[id].name); return n.length < 2 ? n.join('') : `${n.slice(0, -1).join(', ')} and ${n.at(-1)}`; };
+export function stood(night) { const s = night.gathering?.sides; if (!s) return ''; const w = Object.keys(s).filter((id) => s[id] === 'with'), a = Object.keys(s).filter((id) => s[id] === 'against'); return w.length ? `${names(w)} stood with you.${a.length ? ` ${names(a)} did not.` : ''}` : a.length ? `Nobody stood with you. ${names(a)} stood against.` : 'Nobody could make up their minds about you.'; }
 export function drop(night, name) { const i = night.items.findIndex((x) => x.name === name); return i < 0 ? null : night.items.splice(i, 1)[0]; }
 
 /** Applies what the director proposed. Returns { events, refused }: only events happened. */
-export function applyTurn(night, turn, speaker, where = 'lobby') {
+export function applyTurn(night, turn, speaker, where = 'lobby', talking = null) {
   const events = [], refused = []; const me = night.guests[speaker];
   if (night.ended) return { events, refused: ['the night is over'] };
   if (turn?.claim) night.claim = clip(turn.claim, 200);
@@ -149,6 +161,7 @@ export function applyTurn(night, turn, speaker, where = 'lobby') {
         const item = night.items.splice(i, 1)[0]; if (me) me.has = [...(me.has ?? []), item.name].slice(-6); events.push({ type: 'take', item }); break; }
       case 'move': { const id = clip(a.target, 20).toLowerCase(); const g = night.guests[id]; const dest = clip(a.detail, 60).toLowerCase(); const to = findRoom(night, dest)?.id ?? (['lobby', 'corridor'].includes(dest) ? dest : null);
         if (!g || !to) { no('no such guest or place'); break; } if (g.where === to) { no('already there'); break; } if (night.rooms.find((r) => r.id === to)?.locked) { no('that door is locked'); break; }
+        if (id === talking && GUESTS[id]) { /* nobody dissolves in the middle of a conversation: they lead the visitor there instead */ if (!g.following) { for (const o of Object.values(night.guests)) o.following = false; g.following = true; } events.push({ type: 'follow', guest: id, on: true, to }); break; }
         g.where = to; g.following = false; events.push({ type: 'move', guest: id, to }); break; }
       case 'follow': { const id = clip(a.target, 20).toLowerCase(), g = night.guests[id]; if (!g || !GUESTS[id]) { no('no such guest'); break; } const on = !/^(stop|no|off|stay)/i.test(clip(a.detail, 20)); if (Boolean(g.following) === on) { no(on ? 'already coming along' : 'not following anyway'); break; }
         if (on) for (const o of Object.values(night.guests)) o.following = false; g.following = on; events.push({ type: 'follow', guest: id, on }); break; }
@@ -168,8 +181,8 @@ export function applyTurn(night, turn, speaker, where = 'lobby') {
 
 export const describe = (e, night) => { const sign = e.sign ?? night.rooms.find((r) => r.id === e.room)?.sign; return ({
   unlock: `The door marked "${sign}" is now unlocked.`, lock: `The door marked "${sign}" is now locked.`, lights: `The lights are now: ${e.mood}.`, weather: `Outside: ${e.weather}.`,
-  give: `The visitor now has: ${e.item?.name}.`, take: `The visitor no longer has: ${e.item?.name}.`, move: `${nameOf(night, e.guest)} has gone to ${night.rooms.find((r) => r.id === e.to)?.name ?? `the ${e.to}`}.`, follow: e.on ? `${nameOf(night, e.guest)} is now walking with the visitor.` : `${nameOf(night, e.guest)} has stopped following the visitor.`,
-  grow: `A door that was not there before has appeared in the corridor, marked "${e.room?.sign}": ${e.room?.name}.`, appear: `${capital(called(e.arrival?.name))} is about to turn up, in a few seconds. Do not describe it yet; you will be told the moment it is there.`, sound: `A sound: ${e.sound}.`, fact: `Now true: ${e.text}`, muster: 'Maureen is about to ring for everybody, so that it can be settled in the lobby.', end: `The night ends: ${e.reason}` })[e.type] ?? ''; };
+  give: `The visitor now has: ${e.item?.name}.`, take: `The visitor no longer has: ${e.item?.name}.`, move: `${nameOf(night, e.guest)} has gone to ${night.rooms.find((r) => r.id === e.to)?.name ?? `the ${e.to}`}.`, follow: e.on ? `${nameOf(night, e.guest)} is now walking with the visitor${e.to ? `, and wants to show them ${night.rooms.find((r) => r.id === e.to)?.name ?? `the ${e.to}`}. You are still together, wherever you both are now; you get there when the visitor walks there` : ''}.` : `${nameOf(night, e.guest)} has stopped following the visitor.`,
+  grow: `Down the corridor a door that was not there before is working its way out of the wall, marked "${e.room?.sign}": ${e.room?.name}. It only shows itself when somebody walks down there to look.`, appear: `${capital(called(e.arrival?.name))} is about to turn up, in a few seconds. Do not describe it yet; you will be told the moment it is there.`, sound: `A sound: ${e.sound}.`, fact: `Now true: ${e.text}`, muster: 'Maureen is about to ring for everybody, so that it can be settled in the lobby.', end: `The night ends: ${e.reason}` })[e.type] ?? ''; };
 
 // ---- memory between nights ----
 /** Rooms the visitor talked into being stay in the hotel. One of them is standing open on each later night. */
