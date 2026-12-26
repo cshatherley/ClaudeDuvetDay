@@ -1,9 +1,13 @@
+// Phones only let a page make a sound through something the visitor's own tap started, so one speaker is opened then and kept.
+let speaker = null; export function openSpeaker(ctx) { speaker ??= Object.assign(new Audio(), { autoplay: true }); speaker.setAttribute('playsinline', ''); speaker.srcObject = ctx.createMediaStreamDestination().stream; speaker.play().catch(() => {}); }
+/** How loud the visitor is, from 0 to 1, so they can see they are being heard. */
+export function ear(ctx, stream) { const a = ctx.createAnalyser(); a.fftSize = 512; ctx.createMediaStreamSource(stream).connect(a); const d = new Uint8Array(a.fftSize); return () => { a.getByteTimeDomainData(d); let s = 0; for (const v of d) s += (v - 128) ** 2; return Math.min(1, Math.sqrt(s / d.length) / 20); }; }
 // One live conversation. The browser holds the microphone and the audio; the server holds the key and writes the persona.
 export class Call {
   constructor({ post, mic, onText, onEnd, onAct }) { Object.assign(this, { post, mic, onText, onEnd, onAct }); this.open = false; this.level = 0; }
   async start(payload) {
-    const pc = (this.pc = new RTCPeerConnection()); this.audio = new Audio(); this.audio.autoplay = true; this.audio.playsInline = true;
-    pc.ontrack = (e) => { const stream = e.streams[0] ?? new MediaStream([e.track]); this.audio.srcObject = stream; this.audio.play().catch(() => {}); this.meter(stream); };
+    const pc = (this.pc = new RTCPeerConnection()); this.audio = speaker ?? Object.assign(new Audio(), { autoplay: true });
+    pc.ontrack = (e) => { const stream = e.streams[0] ?? new MediaStream([e.track]); this.stream = stream; this.audio.srcObject = stream; this.audio.play().catch(() => {}); this.meter(stream); };
     pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState)) this.end('dropped'); };
     this.track = this.mic.getAudioTracks()[0].clone(); pc.addTrack(this.track, new MediaStream([this.track]));
     const dc = (this.dc = pc.createDataChannel('oai-events')); dc.onmessage = (m) => { try { this.event(JSON.parse(m.data)); } catch (e) { console.warn(e); } };
@@ -33,7 +37,7 @@ export class Call {
   typed(text) { this.onText('visitor', text); this.tell(`The visitor says to you: "${text}"`); this.direct('Reply aloud now to what the visitor just said.'); }
   end(why = 'left') {
     if (this.ended) return; this.ended = true; this.failed?.(new Error('Ended.')); this.send({ type: 'session.close' }); this.open = false; this.read = null; this.level = 0;
-    this.track?.stop(); this.source?.disconnect(); const pc = this.pc; setTimeout(() => { pc?.close(); if (this.audio) this.audio.srcObject = null; }, 300); this.onEnd(why);
+    this.track?.stop(); this.source?.disconnect(); const pc = this.pc; setTimeout(() => { pc?.close(); if (this.stream && this.audio?.srcObject === this.stream) this.audio.srcObject = null; }, 300); this.onEnd(why);
   }
 }
 export async function openMic() {
