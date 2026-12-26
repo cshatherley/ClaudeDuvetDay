@@ -11,6 +11,7 @@ $('#go').onclick = async () => {
     onState: (s) => { $('#state').textContent = s; },
     onHeard: (text) => line('You', text),
     onSaying: (id, text) => { if (hers?.id !== id) hers = { id, ...line('Maureen', '') }; hers.p.textContent = text; },
+    onUnsaid: (id) => { if (hers?.id === id) { hers.d.remove(); hers = null; } },
     onTimed: (f) => { figures.push(f); if (hers && f.wait) { const s = document.createElement('small'); s.textContent = `Answered in ${(f.wait / 1000).toFixed(1)} seconds`; hers.d.append(s); } },
     onEnd: (why) => { call = null; $('#go').textContent = 'Start talking'; $('#state').textContent = why; } });
   try { await call.start(); } catch (e) { call?.end(e.name === 'NotAllowedError' ? 'The microphone is blocked. Allow it for this page and try again.' : e.message); }

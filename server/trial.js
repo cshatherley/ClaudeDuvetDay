@@ -26,17 +26,19 @@ export function messages(opening, turns) {
 
 export function createTrial({ env, store, claude = () => new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 1, timeout: 20000 }), fetcher = fetch }) {
   const fishy = Object.keys(env).filter((k) => /fish/i.test(k)), fish = env.FISH_SCOPED_KEY || env[fishy.find((k) => String(env[k]).trim())]; // whatever name it was saved under
-  const minds = { clever: env.TRIAL_CLEVER_MODEL, quick: env.TRIAL_QUICK_MODEL }; let client;
+  const minds = { clever: env.TRIAL_CLEVER_MODEL, quick: env.TRIAL_QUICK_MODEL }; let client, woken = false;
   return async (request) => {
     const route = new URL(request.url).pathname.replace(/^\/trial-api\//, '');
     if (request.method !== 'POST') return reply(405, { error: 'POST only' });
     const text = await request.text(); if (text.length > 120000) return reply(413, { error: 'Too much.' });
     let b; try { b = JSON.parse(text); } catch { return reply(400, { error: 'Bad request.' }); }
     if (!env.INVITE_CODE || !same(b?.code ?? '', env.INVITE_CODE)) { await new Promise((r) => setTimeout(r, 400)); return reply(401, { error: 'That is not the password.' }); }
+    if (route === 'warm') { client ??= env.ANTHROPIC_API_KEY ? claude() : undefined; await new Promise((r) => setTimeout(r, 250)); return reply(200, { ok: true }); } // several at once wake several copies, so an early ask and its replacement never queue behind a cold start
     if (route !== 'voice' && route !== 'line') return reply(404, { error: 'No such door.' });
     const mind = b.mind === 'quick' ? 'quick' : 'clever'; const missing = route === 'voice' ? !fish : !env.ANTHROPIC_API_KEY || !minds[mind]; if (missing) return reply(503, { error: `The ${route} is not set up yet.`, ...(route === 'voice' ? { names: fishy } : {}) });
-    if (!(await store.reserve(`trial-${new Date().toISOString().slice(0, 10)}`, route === 'voice' ? COST.voice : COST[mind], DAILY))) return reply(429, { error: 'The trial has had its allowance for today.' });
+    const came = Date.now(), paid = store.reserve(`trial-${new Date().toISOString().slice(0, 10)}`, route === 'voice' ? COST.voice : COST[mind], DAILY).catch(() => false), SPENT = 'The trial has had its allowance for today.';
     if (route === 'voice') {
+      if (!(await paid)) return reply(429, { error: SPENT });
       const r = await fetcher('https://api.fish.audio/v1/auth/tokens', { method: 'POST', headers: { Authorization: `Bearer ${fish.trim()}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ scopes: ['realtime:write'], ttl_seconds: 60, max_session_duration_seconds: MINUTES * 60, allowed_origins: [new URL(request.url).origin] }) });
       const j = await r.json().catch(() => ({})); if (!r.ok) { console.error('trial voice', r.status, j.code ?? ''); return reply(502, { error: `Fish said no (${r.status}${j.code ? `, ${j.code}` : ''}).` }); }
       return reply(200, { token: j.token, voice: VOICES[Math.max(0, Math.min(VOICES.length - 1, Math.trunc(Number(b.voice)) || 0))], night: Math.floor(Math.random() * FIRSTS.length) });
@@ -44,14 +46,16 @@ export function createTrial({ env, store, claude = () => new Anthropic({ apiKey:
     const night = FIRSTS[Math.abs(Math.trunc(Number(b.night)) || 0) % FIRSTS.length], { system, opening } = prompt(structuredClone(night)); client ??= claude();
     const ask = { model: minds[mind], max_tokens: 1500, output_config: { effort: 'low' }, system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }], messages: messages(opening, b.turns) };
     const stream = mind === 'clever' ? client.beta.messages.stream({ ...ask, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }) : client.messages.stream(ask);
-    const enc = new TextEncoder(), t0 = Date.now(); let first = 0, gone = false;
+    const enc = new TextEncoder(), t0 = Date.now(); let first = 0, held = 0, gone = false; const cold = !woken; woken = true;
     // The words as they come, then a record separator and one line of figures.
     const body = new ReadableStream({
       async start(c) {
         const end = (o) => { if (!gone) { c.enqueue(enc.encode(`\x1e${JSON.stringify(o)}`)); c.close(); } };
         try {
+          // Claude starts while the money is being counted, but nobody hears a word until it has been.
+          stream.done?.().catch(() => {}); if (!(await paid)) { stream.abort(); return end({ error: SPENT }); } held = Date.now() - came;
           for await (const e of stream) if (e.type === 'content_block_delta' && e.delta.type === 'text_delta' && !gone) { first ||= Date.now() - t0; c.enqueue(enc.encode(e.delta.text)); }
-          const m = await stream.finalMessage(); end({ first, total: Date.now() - t0, stop: m.stop_reason, in: m.usage.input_tokens, wrote: m.usage.cache_creation_input_tokens, read: m.usage.cache_read_input_tokens, out: m.usage.output_tokens });
+          const m = await stream.finalMessage(); end({ held, cold, first, total: Date.now() - t0, stop: m.stop_reason, in: m.usage.input_tokens, wrote: m.usage.cache_creation_input_tokens, read: m.usage.cache_read_input_tokens, out: m.usage.output_tokens });
         } catch (e) { if (!gone) console.error('trial line', e.status ?? '', e.name); end({ error: e.status ? `Claude said no (${e.status}).` : 'Claude went quiet.' }); }
       },
       cancel() { gone = true; stream.abort(); },
