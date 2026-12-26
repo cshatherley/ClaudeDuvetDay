@@ -34,3 +34,4 @@ h1{font-family:var(--sign);font-weight:400;font-size:clamp(3.6rem,8.4vw,7rem);li
 
 #hud:has(#cap:not([hidden])) #aim-text{display:none}#card .row{margin-top:1.3rem}
 #kept{display:flex;gap:1.1rem;align-items:center;margin:1.4rem 0 1.1rem;padding-top:1.2rem;border-top:1px solid #241a1230}#kept img{width:clamp(88px,26vw,128px);height:clamp(88px,26vw,128px);object-fit:contain;flex:none;animation:in 1.4s both}#kept b{display:block;font-weight:600}#kept span{font-style:italic;color:#5b4b38}
+#scene{position:relative;display:block}#photo #photo-pet{aspect-ratio:auto;position:absolute;right:4%;bottom:-2.5%;width:auto;height:52%;max-width:44%;object-fit:contain;object-position:bottom;filter:drop-shadow(0 6px 10px #0009);animation:in 1.2s .5s both}#photo #photo-pet[hidden]{display:none}
