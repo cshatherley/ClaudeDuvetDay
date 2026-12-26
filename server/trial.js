@@ -25,6 +25,7 @@ export function messages(opening, turns) {
 }
 
 export function createTrial({ env, store, claude = () => new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 1, timeout: 20000 }), fetcher = fetch }) {
+  const fishy = Object.keys(env).filter((k) => /fish/i.test(k)), fish = env.FISH_SCOPED_KEY || env[fishy.find((k) => String(env[k]).trim())]; // whatever name it was saved under
   const minds = { clever: env.TRIAL_CLEVER_MODEL, quick: env.TRIAL_QUICK_MODEL }; let client;
   return async (request) => {
     const route = new URL(request.url).pathname.replace(/^\/trial-api\//, '');
@@ -33,10 +34,10 @@ export function createTrial({ env, store, claude = () => new Anthropic({ apiKey:
     let b; try { b = JSON.parse(text); } catch { return reply(400, { error: 'Bad request.' }); }
     if (!env.INVITE_CODE || !same(b?.code ?? '', env.INVITE_CODE)) { await new Promise((r) => setTimeout(r, 400)); return reply(401, { error: 'That is not the password.' }); }
     if (route !== 'voice' && route !== 'line') return reply(404, { error: 'No such door.' });
-    const mind = b.mind === 'quick' ? 'quick' : 'clever'; const missing = route === 'voice' ? !env.FISH_SCOPED_KEY : !env.ANTHROPIC_API_KEY || !minds[mind]; if (missing) return reply(503, { error: `The ${route} is not set up yet.` });
+    const mind = b.mind === 'quick' ? 'quick' : 'clever'; const missing = route === 'voice' ? !fish : !env.ANTHROPIC_API_KEY || !minds[mind]; if (missing) return reply(503, { error: `The ${route} is not set up yet.`, ...(route === 'voice' ? { names: fishy } : {}) });
     if (!(await store.reserve(`trial-${new Date().toISOString().slice(0, 10)}`, route === 'voice' ? COST.voice : COST[mind], DAILY))) return reply(429, { error: 'The trial has had its allowance for today.' });
     if (route === 'voice') {
-      const r = await fetcher('https://api.fish.audio/v1/auth/tokens', { method: 'POST', headers: { Authorization: `Bearer ${env.FISH_SCOPED_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ scopes: ['realtime:write'], ttl_seconds: 60, max_session_duration_seconds: MINUTES * 60, allowed_origins: [new URL(request.url).origin] }) });
+      const r = await fetcher('https://api.fish.audio/v1/auth/tokens', { method: 'POST', headers: { Authorization: `Bearer ${fish.trim()}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ scopes: ['realtime:write'], ttl_seconds: 60, max_session_duration_seconds: MINUTES * 60, allowed_origins: [new URL(request.url).origin] }) });
       const j = await r.json().catch(() => ({})); if (!r.ok) { console.error('trial voice', r.status, j.code ?? ''); return reply(502, { error: `Fish said no (${r.status}${j.code ? `, ${j.code}` : ''}).` }); }
       return reply(200, { token: j.token, voice: VOICES[Math.max(0, Math.min(VOICES.length - 1, Math.trunc(Number(b.voice)) || 0))], night: Math.floor(Math.random() * FIRSTS.length) });
     }
