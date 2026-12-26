@@ -35,6 +35,8 @@ const FX = {
   splash: () => { burst({ freq: 900, type: 'bandpass', q: 2, dur: 0.5, vol: 0.4, to: 300 }); burst({ freq: 1400, type: 'bandpass', q: 5, dur: 0.2, vol: 0.2, at: 0.3 }); },
   touch: () => burst({ freq: 700, type: 'bandpass', q: 3, dur: 0.07, vol: 0.35 }),
   click: () => burst({ freq: 1800, type: 'bandpass', q: 5, dur: 0.05, vol: 0.5 }),
+  appear: () => { tone({ freq: 220, dur: 0.18, vol: 0.16, to: 660 }); setTimeout(() => tone({ freq: 880, dur: 0.5, vol: 0.09, to: 830 }), 130); burst({ freq: 900, type: 'bandpass', q: 3, dur: 0.22, vol: 0.2, to: 2400 }); },
+  pat: () => { burst({ freq: 420, type: 'lowpass', dur: 0.09, vol: 0.22 }); setTimeout(() => burst({ freq: 380, type: 'lowpass', dur: 0.1, vol: 0.2 }), 190); },
   paper: () => burst({ freq: 3800, type: 'highpass', dur: 0.16, vol: 0.16 }),
 };
 export const play = (name, volume = 1) => { if (!ctx || !FX[name]) return; level = Math.max(0.02, volume); try { FX[name](); } finally { level = 1; } };

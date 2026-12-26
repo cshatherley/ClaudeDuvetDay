@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { makeLayout, rng, GUESTS, GUEST_IDS } from '../shared/world.js';
+import { Arrivals } from './arrivals.js';
 import { makeProp, mat, PROPS, animate, trinket } from './props.js';
 import { face, isPainted, neverBleach, paintedProp, softBeam } from './furniture.js'; import { SHAPE } from './painted.js'; import { LIDS } from './lids.js';
 
@@ -24,7 +25,7 @@ const SMILE = { winnie: 0.0098, bev: 0.0049, nerys: 0.0039, desmond: 0.0029, pri
 function bounds(g) { const all = new T.Box3(), b = new T.Box3(); g.updateMatrixWorld(true); g.traverse((o) => { if (!o.isMesh || o.material.depthWrite === false) return; o.geometry.computeBoundingBox(); b.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); if (b.min.y < 1.8 && b.max.y > 0.12) all.union(b); }); return all; }
 export class Hotel {
   constructor(scene, night, memory = {}) {
-    this.memory = memory; this.things = []; this.finds = []; this.shelf = [];
+    this.memory = memory; this.arrivals = new Arrivals(this); this.things = []; this.finds = []; this.shelf = [];
     this.scene = scene; this.night = night; this.root = new T.Group(); scene.add(this.root); this.zones = {}; this.doors = []; this.people = {}; this.blocks = { main: [] }; this.notes = [];
     this.layout = makeLayout(night.seed); this.slots = [...this.layout.slots]; const r = rng(`look${night.seed}`); this.theme = ['teal', 'red', 'green'][Math.floor(r() * 3)]; this.r = r;
     this.main = this.zone('main', 0); this.buildLobby(); this.buildCorridor(); for (const room of night.rooms) this.addRoom(room);
@@ -197,7 +198,7 @@ export class Hotel {
     for (const p of Object.values(this.people)) { this.step(p, dt, talking === p.id); if (!p.vanish) p.fade = Math.min(1, p.fade + dt * 1.2); p.mat.opacity = p.fade; p.mat.alphaTest = 0.35 * p.fade; if (p.zone !== this.current) continue;
       p.group.rotation.y = Math.atan2(local.x - p.group.position.x, local.z - p.group.position.z); const br = Math.sin(time * 1.5 + p.seed); p.plane.scale.set(1 - br * 0.002, 1 + br * 0.0045, 1); p.plane.position.y = p.walking ? Math.abs(Math.sin(p.stride * 3.6)) * 0.035 : 0; p.plane.rotation.z = Math.sin(time * 0.6 + p.seed) * 0.006 + p.mouth * 0.007 + (p.walking ? Math.sin(p.stride * 3.6) * 0.025 : 0); const face = p.mouth > 0.36 ? 'talk' : p.mouth > 0.13 ? 'talk2' : p.face; if (time > p.blinkAt + 0.13) p.blinkAt = time + (Math.random() < 0.15 ? 0.12 : 1.8 + Math.random() * 4.2); p.lids.position.y = p.height * (LIDS[p.id][1] - (face === 'warm' ? SMILE[p.id] ?? 0 : 0)); p.lids.visible = time > p.blinkAt && p.fade > 0.9 && face !== 'cross'; /* offend somebody and they stop blinking at you */ p.lids.material.emissiveIntensity = 0.28 * Math.max(0.35, k); if (p.shown !== face && p.tex[face].image && time > (p.holdTo ?? 0)) { p.shown = face; p.holdTo = time + 0.075; p.mat.map = p.mat.emissiveMap = p.tex[face]; } p.mat.emissiveIntensity = 0.28 * Math.max(0.35, k); }
     for (const { card, prop } of z.cards ?? []) { face(card, prop, local.x, local.z); card.userData.mat.emissiveIntensity = card.userData.glow * (card.userData.glow > 0.35 ? 0.94 + Math.sin(time * 7.3 + prop.position.x * 5) * 0.06 : Math.max(0.35, k)); }
-    animate(z.group, time, dt);
+    animate(z.group, time, dt); this.arrivals.update(time, dt, { ...this.you, yaw: this.facing ?? 0 });
   }
   /** Phones and tired computers: fewer lamps at once, and none of the ones that are only there to be pretty. */
   fewerLamps() { for (const l of this.pool.splice(6)) { this.root.remove(l); l.dispose(); } }

@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { gather, makeLayout, buildNight, applyTurn, newMemory, remember, LIMITS, KIT } from '../shared/world.js';
+import { called, gather, lodger, makeLayout, buildNight, applyTurn, newMemory, remember, LIMITS, KIT } from '../shared/world.js';
 const night = () => buildNight({ rooms: [{ sign: '6', locked: true, name: 'Six' }, { sign: '9', name: 'Nine' }, { sign: '12', name: 'Twelve' }], guests: [{ id: 'maureen' }, { id: 'kit', room: 2 }] }, { number: 1, seed: 'a' });
 test('200 layouts are connected, winding, and have space for every door', () => {
   const shapes = new Set();
@@ -16,3 +16,7 @@ test('garbage from the model cannot break a night', () => { for (const bad of [n
 test('only people you met write about you', () => { const n = night(); applyTurn(n, {}, 'maureen'); const m = remember(newMemory(), n, { summary: 's', diaries: [{ id: 'maureen', entry: 'hm' }, { id: 'kit', entry: 'no' }] }); assert.deepEqual(Object.keys(m.guests), ['maureen']); assert.equal(m.nights, 1); });
 
 test('nothing a resident does can skip the gathering', () => { const n = buildNight({}, { number: 1, seed: 's', cards: {} }); const end = () => applyTurn(n, { actions: [{ type: 'end_night', target: '', detail: 'It is settled.' }] }, 'maureen', 'lobby').events.map((e) => e.type); n.elapsed = 200; assert.deepEqual(end(), []); n.elapsed = 500; assert.deepEqual(end(), ['muster']); assert.equal(n.ended, null); gather(n); assert.deepEqual(end(), ['end']); assert.equal(n.ended, 'It is settled.'); });
+
+test('what the visitor conjures turns up once, and an animal is still there another night', () => { const n = buildNight({}, { number: 1, seed: 's', cards: {} }); const go = (target, body = 'small creature') => applyTurn(n, { actions: [{ type: 'appear', target, body, detail: 'It backs out of the umbrella stand.' }] }, 'maureen', 'lobby'); assert.equal(go('White rabbit').events[0].arrival.body, 'small creature'); assert.match(go('the white rabbit').refused[0], /already here/); assert.equal(go('cannon', 'nonsense').events.length, 1); assert.match(go('goose').refused[0], /enough/); const later = buildNight({}, { number: 2, seed: 't', cards: {} }); assert.equal(lodger(later, {}), null); const back = lodger(later, { pets: [{ name: 'White rabbit', text: 'x', body: 'small creature', night: 1, claim: 'a magician', image: 'data:,x' }] }); assert.equal(back.kept, 1); assert.equal(later.arrivals[0].image, undefined); assert.match(later.facts.at(-1), /a magician/); applyTurn(later, { actions: [{ type: 'appear', target: 'goose', body: 'small creature', detail: 'x' }] }, 'maureen'); assert.equal(later.arrivals.length, 2); });
+
+test('things and creatures are called what people would call them', () => { assert.equal(called('White rabbit'), 'the white rabbit'); assert.equal(called('a circus cannon'), 'the circus cannon'); assert.equal(called('Susan the penguin'), 'Susan the penguin'); });

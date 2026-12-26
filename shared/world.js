@@ -21,7 +21,11 @@ export const KIT = {
   shapes: ['key', 'paper', 'box', 'bottle', 'cloth', 'tool', 'toy', 'jewel', 'food', 'book'],
   sounds: ['bell', 'phone', 'thunder', 'foghorn', 'knock', 'footsteps', 'piano', 'laughter', 'door', 'clock'],
 };
-export const LIMITS = { rooms: 8, items: 8, facts: 24, knows: 10, notes: 10, keepsakes: 12, portraits: 4, callers: 8 };
+export const LIMITS = { rooms: 8, items: 8, facts: 24, knows: 10, notes: 10, keepsakes: 12, portraits: 4, callers: 8, arrivals: 2, pets: 2 };
+/** "the white rabbit", but "Susan the penguin". */
+export const called = (name) => { const n = String(name ?? '').replace(/^(the|a|an) /i, ''); return /^[A-Z].* the /.test(n) ? n : `the ${/^[A-Z][a-z]/.test(n) ? n[0].toLowerCase() + n.slice(1) : n}`; };
+export const capital = (s) => s[0].toUpperCase() + s.slice(1);
+export const BODIES = ['small creature', 'large creature', 'small thing', 'large thing'];
 export const NIGHT_MINUTES = 14; // real minutes from arrival to dawn
 
 /** Door signs: long enough to be odd, short enough to paint, and never cut in the middle of a word. */
@@ -85,11 +89,11 @@ export function buildNight(raw, { number, seed, cards }) {
   if (!guests.maureen) guests.maureen = { id: 'maureen', where: 'lobby', want: 'Someone to stay until morning without having to ask.', secret: 'She has been signing the register herself.', mood: 'prickly', opinion: '', opening: '', trust: 0, knows: [], notes: [], met: false };
   return {
     v: 1, number, seed, cards, title: clip(raw?.title, 60), truth: clip(raw?.truth, 500), expected: clip(raw?.expected, 300), question: clip(raw?.question, 160) || 'Who should have the last word tonight?', claim: '',
-    weather: pick(raw?.weather, KIT.weather), mood: 'normal', rooms, guests, items: [], facts: [], growths: 0, elapsed: 0, ended: null,
+    weather: pick(raw?.weather, KIT.weather), mood: 'normal', rooms, guests, items: [], facts: [], arrivals: [], growths: 0, elapsed: 0, ended: null,
   };
 }
 
-const ACTION_NAMES = ['unlock', 'lock', 'lights', 'weather', 'give', 'take', 'move', 'follow', 'grow_room', 'sound', 'fact', 'end_night'];
+const ACTION_NAMES = ['unlock', 'lock', 'lights', 'weather', 'give', 'take', 'move', 'follow', 'grow_room', 'appear', 'sound', 'fact', 'end_night'];
 export { ACTION_NAMES };
 export const findRoom = (night, ref) => { const q = clip(ref, 60).toLowerCase(); return q ? night.rooms.find((r) => r.id === q || r.sign.toLowerCase() === q || r.name.toLowerCase() === q) : undefined; };
 
@@ -150,6 +154,8 @@ export function applyTurn(night, turn, speaker, where = 'lobby') {
       case 'grow_room': { if (night.rooms.length >= LIMITS.rooms) { no('the hotel has no more walls'); break; } if (!a.room) { no('no room described'); break; }
         const made = cleanRoom(a.room, night.rooms.length); if (night.rooms.some((r) => r.sign.toLowerCase() === made.sign.toLowerCase())) made.sign = `${made.sign} ½`.slice(0, 26);
         night.rooms.push(made); night.growths++; events.push({ type: 'grow', room: made }); break; }
+      case 'appear': { const name = clip(a.target, 50); night.arrivals ??= []; if (!name || !a.detail) { no('nothing named'); break; } const same = (x) => x.name.toLowerCase().replace(/^(the|a|an) /, ''); if (night.arrivals.some((x) => same(x) === same({ name }))) { no('already here'); break; } if (night.arrivals.filter((x) => !x.kept).length >= LIMITS.arrivals) { no('enough has turned up for one night'); break; }
+        const arrival = { name, text: clip(a.detail, 220), body: pick(a.body, BODIES) }; night.arrivals.push(arrival); events.push({ type: 'appear', arrival }); break; }
       case 'sound': if (KIT.sounds.includes(a.target)) events.push({ type: 'sound', sound: a.target }); else no('no such sound'); break;
       case 'fact': { const f = clip(a.detail || a.target, 200); if (f) { night.facts.push(f); night.facts = night.facts.slice(-LIMITS.facts); events.push({ type: 'fact', text: f }); } break; }
       case 'end_night': if (!night.gathering) { /* a story that comes to a head early is settled in front of everybody, never skipped */ if (night.elapsed < 300) { no('too early'); break; } events.push({ type: 'muster' }); break; } night.ended = clip(a.detail || a.target, 200) || 'You left.'; events.push({ type: 'end', reason: night.ended }); break;
@@ -162,7 +168,7 @@ export function applyTurn(night, turn, speaker, where = 'lobby') {
 export const describe = (e, night) => { const sign = e.sign ?? night.rooms.find((r) => r.id === e.room)?.sign; return ({
   unlock: `The door marked "${sign}" is now unlocked.`, lock: `The door marked "${sign}" is now locked.`, lights: `The lights are now: ${e.mood}.`, weather: `Outside: ${e.weather}.`,
   give: `The visitor now has: ${e.item?.name}.`, take: `The visitor no longer has: ${e.item?.name}.`, move: `${nameOf(night, e.guest)} has gone to ${night.rooms.find((r) => r.id === e.to)?.name ?? `the ${e.to}`}.`, follow: e.on ? `${nameOf(night, e.guest)} is now walking with the visitor.` : `${nameOf(night, e.guest)} has stopped following the visitor.`,
-  grow: `A door that was not there before has appeared in the corridor, marked "${e.room?.sign}": ${e.room?.name}.`, sound: `A sound: ${e.sound}.`, fact: `Now true: ${e.text}`, muster: 'Maureen is about to ring for everybody, so that it can be settled in the lobby.', end: `The night ends: ${e.reason}` })[e.type] ?? ''; };
+  grow: `A door that was not there before has appeared in the corridor, marked "${e.room?.sign}": ${e.room?.name}.`, appear: `${capital(called(e.arrival?.name))} is about to turn up, in a few seconds. Do not describe it yet; you will be told the moment it is there.`, sound: `A sound: ${e.sound}.`, fact: `Now true: ${e.text}`, muster: 'Maureen is about to ring for everybody, so that it can be settled in the lobby.', end: `The night ends: ${e.reason}` })[e.type] ?? ''; };
 
 // ---- memory between nights ----
 /** Rooms the visitor talked into being stay in the hotel. One of them is standing open on each later night. */
@@ -171,9 +177,14 @@ export function reopen(night, memory) {
   const room = { ...cleanRoom({ ...k, note: '', find: null }, night.rooms.length), locked: false, find: null, vista: 'kept', view: clip(k.view, 260), madeOn: k.night };
   night.rooms.push(room); night.facts.push(`"${room.sign}" (${room.name}) was not in the hotel until the visitor described it into being on their night ${k.night}, when they said they were ${clip(k.claim, 90)}. It has been here ever since. Residents have been using it.`); return { room, image: k.image };
 }
-export const newMemory = () => ({ v: 1, id: Math.random().toString(36).slice(2, 10), nights: 0, guests: {}, past: [], keepsakes: [], portraits: [], callers: [] });
+/** An animal that turned up on an earlier night never quite left. */
+export function lodger(night, memory) {
+  const k = list(memory?.pets).at(-1); if (!k?.name || !k.image) return null; const a = { name: clip(k.name, 50), text: clip(k.text, 220), body: pick(k.body, BODIES), kept: Number(k.night) || 1 }; (night.arrivals ??= []).push(a);
+  night.facts.push(`${capital(called(a.name))} turned up on the visitor's night ${a.kept}, when they said they were ${clip(k.claim, 90) || 'nobody in particular'}, and has lived in the hotel ever since. Everybody is used to it by now and has opinions about it. It always goes to the visitor.`); return { ...a, image: k.image, ratio: k.ratio };
+}
+export const newMemory = () => ({ v: 1, id: Math.random().toString(36).slice(2, 10), nights: 0, guests: {}, past: [], keepsakes: [], portraits: [], callers: [], pets: [] });
 /** Whatever the browser kept, in a shape the rest of the game can rely on. */
-export function mend(raw) { const ok = (v) => v && typeof v === 'object' && !Array.isArray(v), fresh = newMemory(); if (!ok(raw)) return fresh; const m = { ...fresh, ...raw, nights: Math.max(0, Math.floor(Number(raw.nights)) || 0), guests: ok(raw.guests) ? raw.guests : {} }; for (const k of ['past', 'keepsakes', 'portraits', 'callers', 'rooms']) m[k] = list(m[k]).filter(ok); return m; }
+export function mend(raw) { const ok = (v) => v && typeof v === 'object' && !Array.isArray(v), fresh = newMemory(); if (!ok(raw)) return fresh; const m = { ...fresh, ...raw, nights: Math.max(0, Math.floor(Number(raw.nights)) || 0), guests: ok(raw.guests) ? raw.guests : {} }; for (const k of ['past', 'keepsakes', 'portraits', 'callers', 'rooms', 'pets']) m[k] = list(m[k]).filter(ok); return m; }
 export function remember(memory, night, dawn) {
   memory.nights = Math.max(memory.nights, night.number);
   for (const d of list(dawn?.diaries)) { if (!night.guests[d?.id]?.met) continue; const g = (memory.guests[d.id] ??= { diary: [], met: 0, feeling: '' }); g.met++; g.feeling = clip(d.feeling, 120); g.diary = [...g.diary, `Night ${night.number}: ${clip(d.entry, 420)}`].slice(-6); }
