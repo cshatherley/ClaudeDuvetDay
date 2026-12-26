@@ -170,6 +170,8 @@ export function reopen(night, memory) {
   night.rooms.push(room); night.facts.push(`"${room.sign}" (${room.name}) was not in the hotel until the visitor described it into being on their night ${k.night}, when they said they were ${clip(k.claim, 90)}. It has been here ever since. Residents have been using it.`); return { room, image: k.image };
 }
 export const newMemory = () => ({ v: 1, id: Math.random().toString(36).slice(2, 10), nights: 0, guests: {}, past: [], keepsakes: [], portraits: [], callers: [] });
+/** Whatever the browser kept, in a shape the rest of the game can rely on. */
+export function mend(raw) { const ok = (v) => v && typeof v === 'object' && !Array.isArray(v), fresh = newMemory(); if (!ok(raw)) return fresh; const m = { ...fresh, ...raw, nights: Math.max(0, Math.floor(Number(raw.nights)) || 0), guests: ok(raw.guests) ? raw.guests : {} }; for (const k of ['past', 'keepsakes', 'portraits', 'callers', 'rooms']) m[k] = list(m[k]).filter(ok); return m; }
 export function remember(memory, night, dawn) {
   memory.nights = Math.max(memory.nights, night.number);
   for (const d of list(dawn?.diaries)) { if (!night.guests[d?.id]?.met) continue; const g = (memory.guests[d.id] ??= { diary: [], met: 0, feeling: '' }); g.met++; g.feeling = clip(d.feeling, 120); g.diary = [...g.diary, `Night ${night.number}: ${clip(d.entry, 420)}`].slice(-6); }

@@ -56,7 +56,7 @@ ${lines(g.knows, 10, 240)}
 - What you remember of tonight with them:
 ${lines(g.notes, 10, 200)}
 
-${back ? `You have met this visitor before, on other nights. Your own diary:\n${lines(m.diary, 6, 460)}\nYour feeling about them: ${clip(m.feeling, 120)}. Bring the past up only as a person would.` : heardOf(memory)}
+${back ? `You have met this visitor before, on other nights. Your own diary:\n${lines(m.diary, 6, 460)}\nYour feeling about them: ${clip(m.feeling, 120)}. Bring the past up only as a person would.` : id === 'caller' ? '' : heardOf(memory)}
 
 ${stage(night, id)}What is actually true right now. You cannot change these by saying so:
 ${facts(night, id)}
@@ -116,7 +116,7 @@ async function makeDawn({ night, transcripts }, key) {
 }
 
 /** The hotel gossips: somebody new to the visitor has still heard about them. */
-const heardOf = (memory) => { const past = (Array.isArray(memory?.past) ? memory.past : []).slice(-3).filter((p) => p?.summary); return past.length ? `You have never spoken to this visitor yourself, but they have stayed here before and the hotel gossips. What has gone round about them, third hand:\n${past.map((p) => `- ${p.claim ? `They called themselves ${clip(p.claim, 120)}. ` : ''}${clip(p.summary, 240)}`).join('\n')}\nYou are curious about them, and may have one detail slightly wrong. If they say they have been before, you know it is true.` : 'You have never met this visitor before tonight.'; };
+const heardOf = (memory) => { const past = (Array.isArray(memory?.past) ? memory.past : []).slice(-3).filter((p) => p?.summary); return past.length ? `Before tonight you had never spoken to this visitor yourself, but they have stayed here before and the hotel gossips. What has gone round about them, third hand:\n${past.map((p) => `- ${p.claim ? `They called themselves ${clip(p.claim, 120)}. ` : ''}${clip(p.summary, 240)}`).join('\n')}\nYou are curious about them, and may have one detail slightly wrong. If they say they have been before, you know it is true.` : 'You have never met this visitor before tonight.'; };
 const sofar = (night) => `Night: ${clip(night.title, 60)}. What is really going on: ${clip(night.truth, 500)}\nTo be settled by dawn: ${clip(night.question, 160)}\nTone: ${clip(night.cards?.tone, 60)}\nThe visitor has been claiming: ${clip(night.claim, 200) || 'nothing yet'}\nResidents:\n${Object.values(night.guests).filter((g) => GUESTS[g.id]).map((g) => `- ${g.id}: wants ${clip(g.want, 200)} Mood ${clip(g.mood, 80)}. ${g.met ? `Remembers of the visitor tonight: ${clip(g.notes?.slice(-3).join(' '), 400) || 'little'}` : 'Has not met the visitor.'}`).join('\n')}\n${facts(night, '')}`;
 
 /** Something happens without the visitor asking. The game chooses which kind, so nights are not all phone calls. */
@@ -147,7 +147,7 @@ export function liveSession(b) {
   return { model: MODELS.live, instructions: persona(b.night, b.memory, b.speaker), speech_eagerness: c.eagerness, store: false, audio: { output: { voice: c.voice } }, delegation: { type: 'client' }, input: [{ type: 'message', role: 'developer', content: [{ type: 'input_text', text: opening }] }] };
 }
 
-const COST = { beat: 0.03, look: 0.01, night: 0.05, turn: 0.015, talk: 0.33, dawn: 0.03, picture: 0.08 }; // generous reservations, in dollars
+const COST = { beat: 0.012, look: 0.005, night: 0.03, turn: 0.012, talk: 0.33, dawn: 0.025, picture: 0.05 }; // in dollars, about half as much again as each was measured to cost; talk is a deposit, and unused minutes come back when the call ends
 const same = (a, b) => timingSafeEqual(createHash('sha256').update(String(a)).digest(), createHash('sha256').update(String(b)).digest());
 const reply = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
