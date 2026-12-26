@@ -9,7 +9,7 @@ export class Life {
   get t() { return this.night.elapsed; }
   tick(now) {
     const { night, game, hotel } = this; if (night.ended) return;
-    if (this.ring) { const r = this.ring; const far = hotel.current !== 'main' ? 0.35 : Math.max(0.3, 1 - Math.hypot(hotel.spots[r.at].x - game.x, hotel.spots[r.at].z - game.z) / 22); if (now > r.sound) { play(r.at === 'phone' ? 'phone' : 'knock', far); r.sound = now + (r.at === 'phone' ? 4600 : 5200); } if (now > r.until) { this.ring = null; for (const g of Object.values(night.guests)) if (g.where === 'lobby') hears(night, g.id, `${r.at === 'phone' ? 'The telephone rang for the visitor' : 'Somebody knocked for the visitor'} and they never answered.`); this.toast(r.at === 'phone' ? 'The telephone gives up.' : 'Whoever it was has gone.'); } }
+    if (this.ring) { const r = this.ring; const far = hotel.current !== 'main' ? 0.35 : Math.max(0.3, 1 - Math.hypot(hotel.spots[r.at].x - game.x, hotel.spots[r.at].z - game.z) / 22); if (now > r.sound) { play(r.at === 'phone' ? 'phone' : 'knock', far); r.sound = now + (r.at === 'phone' ? 4600 : 5200); } if (now > r.until) { this.ring = null; if (night.news) night.told = false; for (const g of Object.values(night.guests)) if (g.where === 'lobby') hears(night, g.id, `${r.at === 'phone' ? 'The telephone rang for the visitor' : 'Somebody knocked for the visitor'} and they never answered.`); this.toast(r.at === 'phone' ? 'The telephone gives up.' : 'Whoever it was has gone.'); } }
     if (night.gathering) { this.summon(now); return; }
     if (this.t > GATHER_AT && !this.ring && game.talking !== 'caller') { this.lastWord(); return; }
     if (!this.ring && !this.busy && this.next < BEATS.length && this.t > BEATS[this.next] + this.shift && this.t < GATHER_AT - 70 && game.talking !== 'caller') this.beat(this.kinds[this.next++]);
@@ -22,6 +22,7 @@ export class Life {
       const caller = beat.caller && admitCaller(night, beat.caller);
       if (caller) { const at = caller.medium === 'door' ? 'door' : 'phone'; this.ring = { at, until: performance.now() + 60000, sound: 0 }; const line = at === 'phone' ? 'The telephone in the lobby is ringing.' : 'Somebody is knocking at the front door.'; this.toast(line, 7000); game.call?.tell(`${line} It seems to be for the visitor.`); }
       const { events } = applyTurn(night, { actions: beat.actions }, null, this.where(), game.talking); for (const e of events) this.happen(e, true); if (beat.announce && !caller) this.toast(beat.announce, 7000);
+      if (beat.news) { night.news = String(beat.news).slice(0, 300); night.told = Boolean(caller); /* a caller brings it themselves */ if (!caller && game.call?.open && game.talking !== 'caller') { game.call.direct?.(`Something has just come out: ${night.news} Tell the visitor that now, plainly, in your own words, and ask what they make of it.`); night.told = true; } }
       if (beat.whisper) { for (const g of Object.values(night.guests)) if (g.id !== 'caller') hears(night, g.id, `You noticed: ${beat.whisper}`); game.call?.tell(`Just now: ${beat.announce || ''} ${beat.whisper}`); }
     } catch (e) { console.warn('beat', e.message); } finally { this.busy = false; }
   }

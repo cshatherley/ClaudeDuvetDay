@@ -125,7 +125,11 @@ export function sway(night, moves) {
 /** Whoever is least convinced gets the floor. */
 export function objector(night) { const s = night.gathering, heard = s.called ?? [], by = (side) => Object.keys(s.sides).filter((id) => s.sides[id] === side && !heard.includes(id)).sort((a, b) => Number(night.guests[b].met) - Number(night.guests[a].met) || night.guests[a].trust - night.guests[b].trust); return by('against')[0] ?? by('unsure')[0] ?? (heard.includes(s.challenger) ? null : s.challenger); }
 /** "Priya, do you want to go back?" hands Priya the floor at once. "Priya wants to go back" does not. */
-export function addressed(text, ids) { const tail = String(text ?? '').slice(-160); return ids.find((id) => new RegExp(`\\b${GUESTS[id].name}\\b,?\\s+(and |so |love,? |then,? )?((do|would|are|did|can|could|will|have|were) you|what|how|why|tell)\\b`, 'i').test(tail)) ?? null; }
+/** Whose name the visitor has just called: "Colin, what do you want?", "Priya, save us a slice", "Oi, Bev!" but not "Colin wants a lift" or "Bev, Dot and Colin". */
+export function addressed(text, ids) {
+  const tail = String(text ?? '').slice(-160), names = Object.values(GUESTS).map((g) => g.name).join('|');
+  return ids.find((id) => { const n = GUESTS[id].name; return new RegExp(`\\b${n}\\b\\s*,?\\s+(and |so |love,? |then,? )?((do|would|are|did|can|could|will|have|were) you|what|how|why|tell)\\b`, 'i').test(tail) || new RegExp(`(^|[.!?…]\\s*|\\b(?:oi|hey|here|right|so|well|and|but|now),?\\s+)${n}\\s*[,.!?]+\\s*(?!(?:and|or|who|${names})\\b)\\w`, 'i').test(tail) || new RegExp(`\\b(?:oi|hey),?\\s+${n}\\b`, 'i').test(tail); }) ?? null;
+}
 export function spokenTo(night, text) { const s = night.gathering; return addressed(text, Object.keys(s?.sides ?? {}).filter((id) => id !== s.speaker && !s.called.includes(id))); }
 /** Who the question is about, if they live here: they should not be talked over all night and never asked. */
 export function subject(night) { const q = night.question.toLowerCase(); return Object.keys(night.gathering?.sides ?? {}).map((id) => ({ id, at: q.search(new RegExp(`\\b${GUESTS[id].name.toLowerCase()}\\b`)) })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at)[0]?.id ?? null; }
@@ -166,7 +170,7 @@ export function applyTurn(night, turn, speaker, where = 'lobby', talking = null)
         const item = night.items.splice(i, 1)[0]; if (me) me.has = [...(me.has ?? []), item.name].slice(-6); events.push({ type: 'take', item }); break; }
       case 'move': { const id = clip(a.target, 20).toLowerCase(); const g = night.guests[id]; const dest = clip(a.detail, 60).toLowerCase(); const to = findRoom(night, dest)?.id ?? (['lobby', 'corridor'].includes(dest) ? dest : null);
         if (!g || !to) { no('no such guest or place'); break; } if (g.where === to) { no('already there'); break; } if (night.rooms.find((r) => r.id === to)?.locked) { no('that door is locked'); break; }
-        if (id === talking && GUESTS[id]) { /* nobody dissolves in the middle of a conversation: they lead the visitor there instead */ if (!g.following) { for (const o of Object.values(night.guests)) o.following = false; g.following = true; } events.push({ type: 'follow', guest: id, on: true, to }); break; }
+        if (id === talking && GUESTS[id]) { /* nobody dissolves in the middle of a conversation: they lead the visitor there instead */ if (to === where) { no('you are both there already'); break; } if (g.following && g.leading === to) { no('already leading the visitor there'); break; } g.leading = to; if (!g.following) { for (const o of Object.values(night.guests)) o.following = false; g.following = true; } events.push({ type: 'follow', guest: id, on: true, to }); break; }
         g.where = to; g.following = false; events.push({ type: 'move', guest: id, to }); break; }
       case 'follow': { const id = clip(a.target, 20).toLowerCase(), g = night.guests[id]; if (!g || !GUESTS[id]) { no('no such guest'); break; } const on = !/^(stop|no|off|stay)/i.test(clip(a.detail, 20)); if (Boolean(g.following) === on) { no(on ? 'already coming along' : 'not following anyway'); break; }
         if (on) for (const o of Object.values(night.guests)) o.following = false; g.following = on; events.push({ type: 'follow', guest: id, on }); break; }
