@@ -1,0 +1,147 @@
+// The facts of the hotel. Characters may say anything; only this file decides what is true.
+
+export const GUESTS = {
+  maureen: { name: 'Maureen', home: 'lobby' },
+  desmond: { name: 'Desmond' }, nerys: { name: 'Nerys' }, colin: { name: 'Colin' },
+  bev: { name: 'Bev' }, kit: { name: 'Kit' },
+};
+export const GUEST_IDS = Object.keys(GUESTS);
+export const KIT = {
+  walls: ['teal', 'red', 'green', 'panel', 'bare', 'stone', 'night'],
+  floors: ['carpet', 'boards', 'tiles', 'sand', 'water', 'grass', 'snow'],
+  lights: ['warm', 'cold', 'red', 'green', 'candle', 'moon', 'none'],
+  props: ['bed', 'wardrobe', 'armchair', 'table', 'chair', 'lamp', 'piano', 'phone', 'suitcase', 'suitcases', 'boat', 'lighthouse_lamp',
+    'tree', 'birdcage', 'mirror', 'clock', 'clocks', 'radio', 'bathtub', 'candles', 'books', 'typewriter', 'easel', 'stage', 'curtain',
+    'mannequin', 'train_seats', 'signpost', 'telescope', 'fish_tank', 'cake', 'long_table', 'filing_cabinet', 'ladder', 'umbrellas',
+    'balloons', 'coffin', 'cradle', 'carousel_horse', 'safe', 'workbench', 'moon', 'desk', 'rocks', 'flowers', 'gravestone', 'tv', 'window'],
+  weather: ['rain', 'storm', 'fog', 'snow', 'still'],
+  mood: ['normal', 'dim', 'flicker', 'red', 'out'],
+  sounds: ['bell', 'phone', 'thunder', 'foghorn', 'knock', 'footsteps', 'piano', 'laughter', 'door', 'clock'],
+};
+export const LIMITS = { rooms: 8, items: 8, facts: 24, knows: 10, notes: 10 };
+export const NIGHT_MINUTES = 20; // real minutes from arrival to dawn
+
+const clip = (s, n = 200) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+const pick = (v, list, d) => (list.includes(v) ? v : d ?? list[0]);
+const list = (v) => (Array.isArray(v) ? v : []);
+
+export function rng(seed) {
+  let a = [...String(seed)].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0;
+  return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+export function shuffle(items, r) { const a = [...items]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+// ---- the corridor: a winding walk on a grid, different every night ----
+const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // N E S W
+const key = (x, z) => `${x},${z}`;
+export function makeLayout(seed, length = 11 + Math.floor(rng(`len${seed}`)() * 5)) {
+  const r = rng(`layout${seed}`); let best = null;
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const cells = [[0, 0]], has = new Set(['0,0']); let [x, z] = [0, 0], d = 0, run = 0;
+    const free = (nx, nz) => !has.has(key(nx, nz)) && nz <= 0 && DIRS.filter(([a, b]) => has.has(key(nx + a, nz + b))).length <= 1;
+    while (cells.length < length) {
+      const turns = shuffle([(d + 1) % 4, (d + 3) % 4], r); const order = run < 2 || r() < 0.35 ? [d, ...turns] : [...turns, d];
+      const next = order.find((k) => free(x + DIRS[k][0], z + DIRS[k][1])); if (next === undefined) break;
+      run = next === d ? run + 1 : 1; d = next; x += DIRS[d][0]; z += DIRS[d][1]; cells.push([x, z]); has.add(key(x, z));
+    }
+    for (let i = 0; i < 2; i++) { // side passages
+      const [bx, bz] = cells[2 + Math.floor(r() * (cells.length - 3))] ?? [0, 0];
+      const k = shuffle([0, 1, 2, 3], r).find((q) => free(bx + DIRS[q][0], bz + DIRS[q][1])); if (k === undefined) continue;
+      let [sx, sz] = [bx, bz]; for (let n = 0; n < 2; n++) { const nx = sx + DIRS[k][0], nz = sz + DIRS[k][1]; if (!free(nx, nz)) break; cells.push([nx, nz]); has.add(key(nx, nz)); [sx, sz] = [nx, nz]; }
+    }
+    if (!best || cells.length > best.length) best = cells;
+    if (cells.length >= length + 2) break;
+  }
+  const has = new Set(best.map(([a, b]) => key(a, b))); const walls = [];
+  for (const [cx, cz] of best) DIRS.forEach(([dx, dz], side) => { if (!has.has(key(cx + dx, cz + dz)) && !(cx === 0 && cz === 0 && side === 2)) walls.push({ x: cx, z: cz, side }); });
+  return { cells: best, walls, slots: shuffle(walls.filter((w) => !(w.x === 0 && w.z === 0)), r) };
+}
+
+// ---- building and changing a night ----
+export function cleanRoom(raw, i) {
+  return {
+    id: `room${i + 1}`, sign: clip(raw?.sign, 30) || String(6 + i * 3), name: clip(raw?.name, 60) || 'A room',
+    wall: pick(raw?.wall, KIT.walls), floor: pick(raw?.floor, KIT.floors), light: pick(raw?.light, KIT.lights),
+    props: [...new Set(list(raw?.props).filter((p) => KIT.props.includes(p)))].slice(0, 7),
+    note: clip(raw?.note, 260), noteOn: clip(raw?.note_on, 90) || 'a scrap of paper', sense: clip(raw?.sense, 140), locked: Boolean(raw?.locked), visited: false,
+  };
+}
+export function buildNight(raw, { number, seed, cards }) {
+  const rooms = list(raw?.rooms).slice(0, 4).map(cleanRoom);
+  while (rooms.length < 3) rooms.push(cleanRoom({ props: ['bed', 'lamp', 'window'], name: 'A made-up bedroom' }, rooms.length));
+  if (rooms.every((r) => r.locked)) rooms[0].locked = false;
+  const guests = {};
+  for (const g of list(raw?.guests)) {
+    if (!GUESTS[g?.id] || guests[g.id]) continue;
+    const roomN = Math.trunc(Number(g.room)); const where = g.id === 'maureen' ? 'lobby' : rooms[roomN - 1] ? rooms[roomN - 1].id : 'corridor';
+    guests[g.id] = { id: g.id, where, want: clip(g.want, 300), secret: clip(g.secret, 300), mood: clip(g.mood, 140), opinion: clip(g.opinion, 240), opening: clip(g.opening, 200), trust: 0, knows: [], notes: [], met: false };
+  }
+  if (!guests.maureen) guests.maureen = { id: 'maureen', where: 'lobby', want: 'Someone to stay until morning without having to ask.', secret: 'She has been signing the register herself.', mood: 'prickly', opinion: '', opening: '', trust: 0, knows: [], notes: [], met: false };
+  return {
+    v: 1, number, seed, cards, title: clip(raw?.title, 60), truth: clip(raw?.truth, 500), expected: clip(raw?.expected, 300), claim: '',
+    weather: pick(raw?.weather, KIT.weather), mood: 'normal', rooms, guests, items: [], facts: [], growths: 0, elapsed: 0, ended: null,
+  };
+}
+
+const ACTION_NAMES = ['unlock', 'lock', 'lights', 'weather', 'give', 'take', 'move', 'grow_room', 'sound', 'fact', 'end_night'];
+export { ACTION_NAMES };
+export const findRoom = (night, ref) => { const q = clip(ref, 60).toLowerCase(); return q ? night.rooms.find((r) => r.id === q || r.sign.toLowerCase() === q || r.name.toLowerCase() === q) : undefined; };
+
+/** Applies what the director proposed. Returns { events, refused }: only events happened. */
+export function applyTurn(night, turn, speaker, where = 'lobby') {
+  const events = [], refused = []; const me = night.guests[speaker];
+  if (night.ended) return { events, refused: ['the night is over'] };
+  if (turn?.claim) night.claim = clip(turn.claim, 200);
+  if (me) {
+    me.met = true; me.trust = Math.max(-5, Math.min(5, me.trust + Math.max(-2, Math.min(2, Number(turn?.trust_change) || 0))));
+    if (turn?.mood) me.mood = clip(turn.mood, 80);
+    if (turn?.note) { me.notes.push(clip(turn.note, 200)); me.notes = me.notes.slice(-LIMITS.notes); }
+  }
+  for (const g of list(turn?.gossip).slice(0, 3)) {
+    const to = night.guests[g?.to]; if (!to || g.to === speaker || !g.text) continue;
+    to.knows.push(`${GUESTS[speaker]?.name ?? 'Somebody'} says: ${clip(g.text, 200)}`); to.knows = to.knows.slice(-LIMITS.knows);
+  }
+  for (const a of list(turn?.actions).slice(0, 4)) {
+    const no = (why) => refused.push(`${clip(a?.type, 20)}: ${why}`); const room = findRoom(night, a?.target);
+    switch (a?.type) {
+      case 'unlock': case 'lock': {
+        if (!room) { no('no such room'); break; } const lock = a.type === 'lock';
+        if (lock && where === room.id) { no('the visitor is inside'); break; }
+        if (room.locked === lock) { no(`already ${lock ? 'locked' : 'open'}`); break; }
+        room.locked = lock; events.push({ type: a.type, room: room.id, sign: room.sign }); break;
+      }
+      case 'lights': night.mood = pick(a.target, KIT.mood); events.push({ type: 'lights', mood: night.mood }); break;
+      case 'weather': night.weather = pick(a.target, KIT.weather); events.push({ type: 'weather', weather: night.weather }); break;
+      case 'give': { const name = clip(a.target, 60); if (!name) { no('nothing named'); break; } if (night.items.length >= LIMITS.items) { no('their hands are full'); break; }
+        if (night.items.some((i) => i.name.toLowerCase() === name.toLowerCase())) { no('they already have it'); break; }
+        const item = { name, text: clip(a.detail, 220), from: speaker }; night.items.push(item); events.push({ type: 'give', item }); break; }
+      case 'take': { const i = night.items.findIndex((x) => x.name.toLowerCase() === clip(a.target, 60).toLowerCase()); if (i < 0) { no('the visitor does not have that'); break; }
+        events.push({ type: 'take', item: night.items.splice(i, 1)[0] }); break; }
+      case 'move': { const id = clip(a.target, 20).toLowerCase(); const g = night.guests[id]; const dest = clip(a.detail, 60).toLowerCase(); const to = findRoom(night, dest)?.id ?? (['lobby', 'corridor'].includes(dest) ? dest : null);
+        if (!g || !to) { no('no such guest or place'); break; } if (g.where === to) { no('already there'); break; } if (night.rooms.find((r) => r.id === to)?.locked) { no('that door is locked'); break; }
+        g.where = to; events.push({ type: 'move', guest: id, to }); break; }
+      case 'grow_room': { if (night.rooms.length >= LIMITS.rooms) { no('the hotel has no more walls'); break; } if (!a.room) { no('no room described'); break; }
+        const made = cleanRoom(a.room, night.rooms.length); if (night.rooms.some((r) => r.sign.toLowerCase() === made.sign.toLowerCase())) made.sign = `${made.sign} ½`.slice(0, 26);
+        night.rooms.push(made); night.growths++; events.push({ type: 'grow', room: made }); break; }
+      case 'sound': if (KIT.sounds.includes(a.target)) events.push({ type: 'sound', sound: a.target }); else no('no such sound'); break;
+      case 'fact': { const f = clip(a.detail || a.target, 200); if (f) { night.facts.push(f); night.facts = night.facts.slice(-LIMITS.facts); events.push({ type: 'fact', text: f }); } break; }
+      case 'end_night': if (night.elapsed < 180) { no('too early'); break; } night.ended = clip(a.detail || a.target, 200) || 'You left.'; events.push({ type: 'end', reason: night.ended }); break;
+      default: no('unknown');
+    }
+  }
+  return { events, refused };
+}
+
+export const describe = (e, night) => { const sign = e.sign ?? night.rooms.find((r) => r.id === e.room)?.sign; return ({
+  unlock: `The door marked "${sign}" is now unlocked.`, lock: `The door marked "${sign}" is now locked.`, lights: `The lights are now: ${e.mood}.`, weather: `Outside: ${e.weather}.`,
+  give: `The visitor now has: ${e.item?.name}.`, take: `The visitor no longer has: ${e.item?.name}.`, move: `${GUESTS[e.guest]?.name} has gone to ${night.rooms.find((r) => r.id === e.to)?.name ?? `the ${e.to}`}.`,
+  grow: `A door that was not there before has appeared in the corridor, marked "${e.room?.sign}": ${e.room?.name}.`, sound: `A sound: ${e.sound}.`, fact: `Now true: ${e.text}`, end: `The night ends: ${e.reason}` })[e.type] ?? ''; };
+
+// ---- memory between nights ----
+export const newMemory = () => ({ v: 1, id: Math.random().toString(36).slice(2, 10), nights: 0, guests: {}, past: [] });
+export function remember(memory, night, dawn) {
+  memory.nights = Math.max(memory.nights, night.number);
+  for (const d of list(dawn?.diaries)) { if (!night.guests[d?.id]?.met) continue; const g = (memory.guests[d.id] ??= { diary: [], met: 0, feeling: '' }); g.met++; g.feeling = clip(d.feeling, 120); g.diary = [...g.diary, `Night ${night.number}: ${clip(d.entry, 420)}`].slice(-6); }
+  memory.past = [...memory.past, { n: night.number, title: night.title, claim: night.claim, summary: clip(dawn?.summary, 200) }].slice(-14);
+  return memory;
+}
