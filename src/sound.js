@@ -1,4 +1,6 @@
 // All ambience is synthesised, so there is nothing to download.
+import { Score } from './score.js';
+export let score = null;
 let ctx, master, rainGain, windGain, noise, level = 1;
 const t = () => ctx.currentTime;
 export function startSound() {
@@ -6,6 +8,7 @@ export function startSound() {
   ctx = new (window.AudioContext || window.webkitAudioContext)(); master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination);
   noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   const loop = (type, freq, q) => { const s = ctx.createBufferSource(); s.buffer = noise; s.loop = true; const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; const g = ctx.createGain(); g.gain.value = 0; s.connect(f).connect(g).connect(master); s.start(0, Math.random() * 2); return { g: g.gain, f: f.frequency }; };
+  score = new Score(ctx, master);
   rainGain = loop('bandpass', 2600, 0.4); windGain = loop('lowpass', 240, 2);
   const lfo = ctx.createOscillator(), a = ctx.createGain(); lfo.frequency.value = 0.09; a.gain.value = 90; lfo.connect(a).connect(windGain.f); lfo.start();
 }
