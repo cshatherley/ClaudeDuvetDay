@@ -5,3 +5,5 @@ dist
 .cache
 *.wav
 *.pcm
+art/raw
+nohup.out

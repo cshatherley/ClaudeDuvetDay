@@ -1,0 +1,13 @@
+<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>You're Late</title><meta name="theme-color" content="#07090d"><meta name="description" content="A first-person game you play by talking."><link rel="stylesheet" href="/src/style.css"></head><body>
+<canvas id="view" aria-label="The Marlin Hotel"></canvas>
+<div id="hud" hidden><div id="top"><span id="night"></span><span id="clock"></span></div><div id="aim"><i></i><span id="aim-text"></span></div><div id="pockets" aria-label="In your pockets"></div><p id="cap" hidden aria-live="polite"></p><form id="typebox" hidden><input id="say" maxlength="400" autocomplete="off" placeholder="Say something" aria-label="Say something"></form><div id="corner"><button id="mic" type="button" aria-label="Mute or unmute your microphone"></button><button id="leave" type="button">Leave</button></div></div>
+<p id="toast" role="status"></p>
+<div id="paper" hidden><div><h2 id="paper-title"></h2><p id="paper-text"></p></div></div>
+<main id="title"><div><h1>You're Late</h1><p class="lead">A hotel that closed years ago. People who have been waiting for you. Talk to them.</p><p id="returning"></p>
+<label for="code">Password</label><input id="code" autocomplete="off" autocapitalize="off" spellcheck="false"><p id="error" role="alert"></p>
+<div class="row"><button id="talk" type="button">Come in out of the rain</button><button id="type" type="button" class="quiet">I'd rather type</button></div>
+<label class="check"><input id="captions" type="checkbox" checked> Show captions</label>
+<p class="small">Headphones help. The voices are AI, and what you say is sent to OpenAI while you're talking to someone. Memories are kept in this browser.</p><button id="forget" type="button" class="link" hidden>Make them forget me</button></div></main>
+<div id="intro" hidden><p id="intro-text"></p></div>
+<div id="dawn" hidden><p id="dawn-wait">It's getting light.</p><article id="card" hidden><p class="house">The Marlin Hotel</p><h2 id="card-title"></h2><blockquote id="card-text"></blockquote><p id="card-from"></p><p id="card-claim"></p><p id="card-night"></p><div class="row"><button id="again" type="button">Come back tomorrow night</button><button id="share" type="button" class="quiet">Keep this card</button></div></article></div>
+<script type="module" src="/src/game.js"></script></body></html>

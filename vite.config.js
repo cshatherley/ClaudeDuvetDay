@@ -1,0 +1,4 @@
+import { defineConfig } from 'vite'; import { createApi, memoryStore } from './server/api.js';
+// In development the same server code runs inside Vite, with the key taken from the environment.
+const api = createApi({ env: { ...process.env, INVITE_CODE: process.env.INVITE_CODE || 'marlin' }, store: memoryStore() });
+export default defineConfig({ build: { target: 'es2022', chunkSizeWarningLimit: 900 }, server: { host: '127.0.0.1' }, plugins: [{ name: 'api', configureServer(s) { s.middlewares.use(async (q, r, next) => { if (!q.url.startsWith('/api/')) return next(); const parts = []; for await (const c of q) parts.push(c); const res = await api(new Request(`http://localhost${q.url}`, { method: q.method, body: q.method === 'POST' ? Buffer.concat(parts) : undefined })); r.writeHead(res.status, Object.fromEntries(res.headers)); r.end(await res.text()); }); } }] });

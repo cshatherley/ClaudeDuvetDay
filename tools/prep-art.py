@@ -1,0 +1,16 @@
+# Cleans cut-out edges and writes game-sized art to public/art.
+import os, glob
+from PIL import Image
+import numpy as np
+os.makedirs('public/art', exist_ok=True)
+people = ['maureen', 'desmond', 'nerys', 'colin', 'bev', 'kit']
+for f in sorted(glob.glob('art/raw/*.png')):
+    n = os.path.basename(f)[:-4]; im = Image.open(f)
+    if n.split('-')[0] in people:
+        im = im.convert('RGBA'); a = np.asarray(im).astype(np.float32).copy()
+        a[..., 3] = np.clip((a[..., 3] - 190) / 55, 0, 1) * 255
+        im = Image.fromarray(a.astype(np.uint8)).resize((683, 1024), Image.LANCZOS); im.save(f'public/art/{n}.webp', quality=88)
+    else:
+        im = im.convert('RGB'); size = (768, 512) if n == 'sea' else (512, 768) if n == 'door' else (768, 768) if n.startswith('painting') else (1024, 1024)
+        im.resize(size, Image.LANCZOS).save(f'public/art/{n}.webp', quality=84)
+print(len(os.listdir('public/art')), 'files', sum(os.path.getsize('public/art/' + x) for x in os.listdir('public/art')) // 1024, 'KB')

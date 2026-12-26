@@ -14,7 +14,7 @@ c desmond "Desmond, 74, a retired seaside stage magician. Tall, gaunt, silver ha
 c nerys "Nerys, 46, a marine acoustics scientist. Black skin, natural short hair with a streak of grey, large headphones round her neck, mustard waterproof coat over a navy jumper, holding a chunky old tape recorder. Sleepless, brilliant, wry." &
 wait
 c colin "Colin, 53, a hotel inspector who has never filed his report. Round, balding, damp beige raincoat over a brown suit and nylon tie, clipboard clutched to his chest, biro behind his ear. Anxious, precise, hungry for approval." &
-c bev "Bev, 58, a former cabaret singer. Big blonde set hair, sequinned emerald jacket, fishnets under sensible slippers, unlit cigarette holder, huge earrings. Loud, glamorous, shrewd, bruised." &
+c bev "Bev, 58, a former cabaret singer. Big blonde set hair, sequinned emerald jacket, fishnets under sensible slippers, unlit cigarette holder, huge earrings. Loud, glamorous, shrewd, healthy unmarked skin." &
 c kit "Kit, a 21-year-old adult hotel porter in a burgundy 1960s bellhop uniform a size too large, brass buttons, pillbox hat, ginger hair, freckles, a ring of far too many keys. Cheerful, cagey, oddly old-fashioned." &
 wait
 g carpet 1024x1024 opaque "Worn 1930s hotel carpet, deep burgundy with a small faded gold geometric wave pattern. $T" &
