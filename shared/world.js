@@ -176,7 +176,7 @@ export function applyTurn(night, turn, speaker, where = 'lobby', talking = null)
       case 'appear': { const name = clip(a.target, 50); night.arrivals ??= []; if (!name || !a.detail) { no('nothing named'); break; } const same = (x) => x.name.toLowerCase().replace(/^(the|a|an) /, ''); if (night.arrivals.some((x) => same(x) === same({ name }))) { no('already here'); break; } if (night.arrivals.filter((x) => !x.kept).length >= LIMITS.arrivals) { no('enough has turned up for one night'); break; }
         const arrival = { name, text: clip(a.detail, 220), body: pick(a.body, BODIES) }; night.arrivals.push(arrival); events.push({ type: 'appear', arrival }); break; }
       case 'sound': if (KIT.sounds.includes(a.target)) events.push({ type: 'sound', sound: a.target }); else no('no such sound'); break;
-      case 'fact': { const f = clip(a.detail || a.target, 200); if (f) { night.facts.push(f); night.facts = night.facts.slice(-LIMITS.facts); events.push({ type: 'fact', text: f }); } break; }
+      case 'fact': { const f = clip(a.detail || a.target, 320); if (f) { night.facts.push(f); night.facts = night.facts.slice(-LIMITS.facts); events.push({ type: 'fact', text: f }); } break; }
       case 'end_night': if (!night.gathering) { /* a story that comes to a head early is settled in front of everybody, never skipped */ if (night.elapsed < 300) { no('too early'); break; } events.push({ type: 'muster' }); break; } night.ended = clip(a.detail || a.target, 200) || 'You left.'; events.push({ type: 'end', reason: night.ended }); break;
       default: no('unknown');
     }
