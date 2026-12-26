@@ -164,6 +164,10 @@ export async function hangUp({ id, key, store, now = Date.now() }) {
 export async function sweep({ env, store, now = Date.now() }) { let n = 0; for (const { id, at } of await store.open()) if (now - at > LONGEST + 15000 && (await hangUp({ id, key: env.OPENAI_API_KEY, store, now }))) n++; return n; }
 /** The day's allowance in dollars: 15 unless set, and null (spend nothing) if what was set makes no sense. */
 export const budget = (v) => { if (v === undefined || String(v).trim() === '') return 15; const n = Number(String(v).trim()); return Number.isFinite(n) && n >= 0 ? n : null; };
+/** Nobody should start a night they cannot afford to finish: a new one needs room to spare, and the last few pence are only for endings. */
+const upTo = (route, limit) => limit - (route === 'dawn' ? 0 : route === 'night' ? Math.min(0.75, limit * 0.25) : Math.min(0.1, limit * 0.03));
+const FINISH = ' Walk out of the front door and your night will still get its ending.';
+
 /** store.reserve(day, amount, cap) resolves false once the day's allowance is spent. */
 export function createApi({ env, store }) {
   return async (request) => {
@@ -182,9 +186,9 @@ export function createApi({ env, store }) {
     if (route === 'talk' && (typeof b.sdp !== 'string' || !b.sdp.startsWith('v=0'))) return reply(400, { error: 'No line.' });
     const cap = budget(env.DAILY_BUDGET_USD), day = new Date().toISOString().slice(0, 10); if (cap === null) return reply(503, { error: 'The hotel is not set up yet.' });
     const each = String(env.VISITOR_BUDGET_USD ?? '').trim() === '' ? null : budget(env.VISITOR_BUDGET_USD) ?? 0, ip = request.headers.get('x-nf-client-connection-ip'), mine = each === null || !ip ? null : `${day}-${createHash('sha256').update(`${env.INVITE_CODE}${day}${ip}`).digest('hex').slice(0, 20)}`;
-    if (mine && !(await store.reserve(mine, COST[route], each))) return reply(429, { error: 'You have had your share of the small hours today. The Marlin will still be here tomorrow.' });
+    if (mine && !(await store.reserve(mine, COST[route], upTo(route, each)))) return reply(429, { error: route === 'night' ? 'You have had your share of the small hours today. The Marlin will still be here tomorrow.' : `That is your share of the small hours for today.${FINISH}` });
     const giveBack = (usd) => Promise.all([day, mine].filter(Boolean).map((k) => store.reserve(k, -usd, Infinity).catch(() => {})));
-    if (!(await store.reserve(day, COST[route], cap))) return reply(429, { error: 'The hotel is full tonight. Try again tomorrow.' });
+    if (!(await store.reserve(day, COST[route], upTo(route, cap)))) return reply(429, { error: route === 'night' ? 'The hotel is full tonight. Try again tomorrow.' : `The hotel has talked itself out for today.${FINISH}` });
     const key = env.OPENAI_API_KEY;
     try {
       if (route === 'night') { const number = Math.max(1, Math.min(9999, Math.trunc(Number(b.number)) || 1)); const memory = { id: clip(b.memory?.id, 20) || 'guest', past: Array.isArray(b.memory?.past) ? b.memory.past.map((p) => ({ title: clip(p?.title, 60), claim: clip(p?.claim, 120), summary: clip(p?.summary, 200) })) : [] };

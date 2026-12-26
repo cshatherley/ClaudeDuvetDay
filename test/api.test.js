@@ -23,3 +23,12 @@ test('gossip never denies a chat from earlier the same night, and callers get no
 test('damaged memories are mended, not fatal', () => { for (const bad of [null, 7, [], {}, { past: null }, { keepsakes: [null] }, { guests: [], nights: 'x' }]) { const m = mend(bad); assert.ok(m.nights >= 0); for (const k of ['past', 'keepsakes', 'portraits', 'callers']) assert.ok(m[k].every((v) => v && typeof v === 'object')); } assert.equal(mend({ nights: 3, past: [{ n: 1 }] }).past.length, 1); });
 
 test('every resident owns up to being an AI, and guesses nobody\'s gender', () => { const n = night(); for (const id of Object.keys(n.guests)) { const p = persona(n, { past: [] }, id); assert.match(p, /yes, you are an AI/); assert.match(p, /never call them a man, a woman/); assert.match(p, /say you are an AI and not a real person/); assert.match(p, /Samaritans/); } });
+
+test('at the limit no new night starts, but a night under way still gets its ending', async (t) => upstream(t, () => assert.fail('only the ending may reach OpenAI'), async (calls) => {
+  const store = memoryStore(), api = createApi({ env: { ...env, DAILY_BUDGET_USD: '40', VISITOR_BUDGET_USD: '3' }, store }); t.mock.method(console, 'error', () => {});
+  const ask = (r, b) => api(new Request(`http://x/api/${r}`, { method: 'POST', headers: { 'x-nf-client-connection-ip': '1.1.1.1' }, body: JSON.stringify({ code: 'sesame', ...b }) })), b = { night: night(), speaker: 'maureen', sdp: 'v=0', transcripts: [{ who: 'visitor', guest: 'maureen', text: 'Hello.' }] }; b.night.guests.maureen.met = true;
+  await assert.rejects(async () => { const r = await ask('talk', b); if (r.status >= 500) throw new Error('reached'); }); const mine = Object.keys(store.spent).find((k) => /-.*-.*-/.test(k)); assert.ok(mine);
+  store.spent[mine] = 2.4; const full = await ask('night', { number: 2 }); assert.equal(full.status, 429); assert.match((await full.json()).error, /tomorrow/);
+  store.spent[mine] = 2.9; const before = calls.length, late = await ask('talk', b); assert.equal(late.status, 429); assert.match((await late.json()).error, /front door/); assert.equal(calls.length, before);
+  assert.notEqual((await ask('dawn', b)).status, 429); assert.ok(calls.length > before, 'the ending was asked for'); store.spent[mine] = 2.99; assert.equal((await ask('dawn', b)).status, 429, 'never past the limit');
+}));
