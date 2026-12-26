@@ -38,6 +38,7 @@ Set these in the site's environment variables:
 - `OPENAI_API_KEY`: mark it as secret
 - `INVITE_CODE`: the password visitors type. Make it hard to guess.
 - `DAILY_BUDGET_USD`: optional, 15 by default. It is a cautious estimate that stops new calls, so also set a limit in OpenAI's billing settings.
+- `VISITOR_BUDGET_USD`: optional, no limit by default. The most any one visitor can use in a day; set it before sharing the link widely. A full night is roughly a dollar.
 
 A link ending `?key=PASSWORD` fills the password in.
 

@@ -12,11 +12,11 @@ export const store = {
     }
     return false; // if we cannot count it, we do not spend it
   },
-  async opened(id, at) { await getStore({ name: 'calls', consistency: 'strong' }).setJSON(id, { at }); },
+  async opened(id, at, mine) { await getStore({ name: 'calls', consistency: 'strong' }).setJSON(id, { at, mine }); },
   /** When this call began, told to one asker only, so its minutes cannot be handed back twice. */
   async closed(id) {
     const s = getStore({ name: 'calls', consistency: 'strong' }), was = await s.getWithMetadata(id, { type: 'json' }); if (!was?.data?.at) return null;
-    const { modified } = await s.setJSON(id, { over: true }, { onlyIfMatch: was.etag }); if (!modified) return null; await s.delete(id); return was.data.at;
+    const { modified } = await s.setJSON(id, { over: true }, { onlyIfMatch: was.etag }); if (!modified) return null; await s.delete(id); return was.data;
   },
   async open() { const s = getStore({ name: 'calls', consistency: 'strong' }), { blobs } = await s.list(); return (await Promise.all(blobs.slice(0, 60).map(async ({ key }) => ({ id: key, at: (await s.get(key, { type: 'json' }))?.at })))).filter((c) => c.at); },
 };
