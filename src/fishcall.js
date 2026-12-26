@@ -1,5 +1,5 @@
 // One conversation: Fish Live 3 listens, speaks and keeps the timing; our server asks Claude for the words.
-const RATE = 24000;
+const RATE = 24000, spoken = (t) => t.replace(/\[\w+\]\s*/g, '');
 export class FishCall {
   constructor(o) { Object.assign(this, o); this.turns = []; this.playing = new Set(); this.at = 0; this.n = 0; this.asks = new Map(); this.loud = 0; }
   async post(route, body, signal) { const r = await fetch(`/trial-api/${route}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: this.code, ...body }), signal }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? 'The line went dead.'); return r; }
@@ -25,7 +25,7 @@ export class FishCall {
     if (e.type === 'turn.dropped') { for (const [id, a] of this.asks) if (!a.approved) this.drop(id); return; }
     if (e.type === 'reply.started') { this.speaking = e.reply_id; this.fresh = true; return; }
     if (e.type === 'reply.interrupted') { this.hush(); return; }
-    if (e.type === 'reply.done') { const a = [...this.asks.values()].find((x) => x.id === e.reply_id); if (a) { a.stop.abort(); this.asks.delete(a.key); if (e.heard_text?.trim() && e.status !== 'completed') { const cut = `${e.heard_text.trim()}...`; const t = this.turns.find((x) => x.id === a.id); if (t) t.text = cut; this.onSaying(a.id, cut); } else if (e.status !== 'completed') { this.turns = this.turns.filter((x) => x.id !== a.id); this.onUnsaid(a.id); } } return; }
+    if (e.type === 'reply.done') { const a = [...this.asks.values()].find((x) => x.id === e.reply_id); if (a) { a.stop.abort(); this.asks.delete(a.key); if (e.heard_text?.trim() && e.status !== 'completed') { const cut = `${e.heard_text.trim()}...`; const t = this.turns.find((x) => x.id === a.id); if (t) t.text = cut; this.onSaying(a.id, spoken(cut)); } else if (e.status !== 'completed') { this.turns = this.turns.filter((x) => x.id !== a.id); this.onUnsaid(a.id); } } return; }
     if (e.type === 'error') { console.warn('fish', e.code, e.message); if (e.recoverable === false) this.end('The voice line failed.'); }
   }
   /** Asks for the next line. An early ask is made while they may still be mid-thought, and is thrown away if they carry on. */
@@ -35,11 +35,11 @@ export class FishCall {
     try {
       const r = await this.post('line', { mind: this.mind, night: this.night, turns }, a.stop.signal), rd = r.body.pipeThrough(new TextDecoderStream()).getReader(); let raw = '', sent = 0, tail = '';
       for (;;) { const { value, done } = await rd.read(); if (done) break; raw += value; const cut = raw.indexOf('\x1e'), words = cut < 0 ? raw : raw.slice(0, cut); if (cut >= 0) tail = raw.slice(cut + 1);
-        if (words.length > sent) { a.first ??= performance.now(); const t = words.slice(sent); this.send({ type: 'reply.text', reply_id: id, text: t, ...(!sent && !a.approved && eager ? { for: eager } : {}) }); sent = words.length; a.text = words; if (a.approved) this.show(a); } }
+        if (words.length > sent) { a.first ??= performance.now(); const t = words.slice(sent), flush = !a.breath && /[.,?!](\s|$)/.test(words); a.breath ||= flush; this.send({ type: 'reply.text', reply_id: id, text: t, ...(flush ? { flush } : {}), ...(!sent && !a.approved && eager ? { for: eager } : {}) }); sent = words.length; a.text = words; if (a.approved) this.show(a); } }
       const f = tail ? JSON.parse(tail) : { error: 'Claude went quiet.' }; a.figures = f; if (!sent || f.error) throw new Error(f.error ?? 'Claude had nothing to say.'); this.send({ type: 'reply.text', reply_id: id, text: '', last: true });
     } catch (e) { a.failed = true; if (e.name !== 'AbortError') { if (a.approved) this.onState(e.message); if (a.text) this.send({ type: 'reply.text', reply_id: id, text: '', last: true }); } }
   }
-  show(a) { if (!a.text) return; let t = this.turns.find((x) => x.id === a.id); if (!t) this.turns.push(t = { who: 'maureen', id: a.id }); t.text = a.text; this.onSaying(a.id, a.text.replace(/\[\w+\]\s*/g, '')); }
+  show(a) { if (!a.text) return; let t = this.turns.find((x) => x.id === a.id); if (!t) this.turns.push(t = { who: 'maureen', id: a.id }); t.text = a.text; this.onSaying(a.id, spoken(a.text)); }
   drop(key) { const a = this.asks.get(key); if (!a) return; a.stop.abort(); if (a.text) this.send({ type: 'reply.cancel', reply_id: a.id }); this.asks.delete(key); }
   play(bytes) {
     const n = bytes.byteLength >> 1, v = new DataView(bytes.buffer, bytes.byteOffset, n * 2), b = this.ctx.createBuffer(1, n, RATE), x = b.getChannelData(0); let m = 0; for (let i = 0; i < n; i++) { x[i] = v.getInt16(i * 2, true) / 32768; m = Math.max(m, Math.abs(x[i])); }
