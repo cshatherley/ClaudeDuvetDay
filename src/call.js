@@ -20,7 +20,7 @@ export class Call {
     const timer = setTimeout(() => this.failed(new Error('No answer.')), 12000); try { await started; } finally { clearTimeout(timer); }
   }
   meter(stream) { const ctx = this.ctx; if (!ctx) return; const a = ctx.createAnalyser(); a.fftSize = 512; this.source = ctx.createMediaStreamSource(stream); this.source.connect(a); const d = new Uint8Array(a.fftSize); this.read = () => { a.getByteTimeDomainData(d); let s = 0; for (const v of d) s += (v - 128) ** 2; return Math.min(1, Math.sqrt(s / d.length) / 26); }; }
-  tick() { this.level = this.read ? this.read() : 0; return this.level; }
+  tick() { const v = this.read ? this.read() : 0; this.level += (v - this.level) * (v > this.level ? 0.55 : 0.25); return this.level; }
   volume(v) { if (this.audio) this.audio.volume = Math.max(0, Math.min(1, v)); }
   mute(on) { this.quiet = on; if (this.track) this.track.enabled = !on; }
   event(e) {

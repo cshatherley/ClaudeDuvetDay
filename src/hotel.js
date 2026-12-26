@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { makeLayout, rng, GUESTS, GUEST_IDS } from '../shared/world.js';
 import { makeProp, mat, PROPS, animate, trinket } from './props.js';
-import { face, isPainted, neverBleach, paintedProp, softBeam } from './furniture.js'; import { SHAPE } from './painted.js';
+import { face, isPainted, neverBleach, paintedProp, softBeam } from './furniture.js'; import { SHAPE } from './painted.js'; import { LIDS } from './lids.js';
 
 const CELL = 3, H = 2.9, ROOM = 7, VIEW = -2.3; // VIEW: where a room with a far view stops being a room
 const loader = new T.TextureLoader(); const cache = new Map();
@@ -129,9 +129,10 @@ export class Hotel {
   }
   hangPast() { (this.memory.portraits ?? []).forEach((p, i) => { const q = this.portraits[i]; if (!q || !p.image) return; const t = loader.load(p.image); t.colorSpace = T.SRGBColorSpace; q.userData.canvas.material = new T.MeshStandardMaterial({ map: t, roughness: 0.6 }); q.userData.you = `Night ${p.night}. ${p.claim}`; }); }
   addPerson(id) {
-    const tex = Object.fromEntries(['', '-talk', '-warm', '-cross'].map((s) => [s.slice(1) || 'base', texture(id + s)])); const h = { maureen: 1.66, desmond: 1.86, nerys: 1.72, colin: 1.7, bev: 1.7, kit: 1.74, dot: 1.54, priya: 1.68, samir: 1.79, winnie: 1.77 }[id];
-    const m = new T.MeshStandardMaterial({ map: tex.base, emissiveMap: tex.base, emissive: '#ffffff', emissiveIntensity: 0.28, transparent: true, alphaTest: 0.35, side: T.DoubleSide, roughness: 1 }); neverBleach(m); const p = plane((h * 2) / 3, h, m); p.geometry.translate(0, h / 2, 0); const g = new T.Group(); g.add(p); const sh = new T.Mesh(new T.CircleGeometry(0.42, 24), new T.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.45, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.022; sh.scale.y = 0.55; g.add(sh);
-    this.people[id] = { id, name: GUESTS[id].name, group: g, plane: p, shadow: sh, tex, mat: m, height: h, face: 'base', mouth: 0, fade: 1, seed: this.r() * 9 }; this.place(id);
+    const tex = Object.fromEntries(['', '-talk', '-talk2', '-warm', '-cross'].map((s) => [s.slice(1) || 'base', texture(id + s)])); const h = { maureen: 1.66, desmond: 1.86, nerys: 1.72, colin: 1.7, bev: 1.7, kit: 1.74, dot: 1.54, priya: 1.68, samir: 1.79, winnie: 1.77 }[id];
+    const m = new T.MeshStandardMaterial({ map: tex.base, emissiveMap: tex.base, emissive: '#ffffff', emissiveIntensity: 0.28, transparent: true, alphaTest: 0.35, side: T.DoubleSide, roughness: 1 }); neverBleach(m); const p = plane((h * 2) / 3, h, m); p.geometry.translate(0, h / 2, 0); const [lx, ly, lw, lh] = LIDS[id], lt = texture(`${id}-lids`), lids = plane(((h * 2) / 3) * lw, h * lh, neverBleach(new T.MeshStandardMaterial({ map: lt, emissiveMap: lt, emissive: '#ffffff', emissiveIntensity: 0.28, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))); lids.position.set(((h * 2) / 3) * lx, h * ly, 0.004); lids.renderOrder = 1; lids.visible = false; p.add(lids);
+    const g = new T.Group(); g.add(p); const sh = new T.Mesh(new T.CircleGeometry(0.42, 24), new T.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.45, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.022; sh.scale.y = 0.55; g.add(sh);
+    this.people[id] = { id, name: GUESTS[id].name, group: g, plane: p, shadow: sh, tex, mat: m, lids, blinkAt: this.r() * 4, height: h, face: 'base', mouth: 0, fade: 1, seed: this.r() * 9 }; this.place(id);
   }
   cellAt([cx, cz]) { return { x: cx * CELL, z: cz * CELL - CELL / 2 }; }
   spot(id, where) {
@@ -177,7 +178,7 @@ export class Hotel {
     const view = this.zones[this.current]?.view; if (view?.map?.image) { view.shown = Math.min(1, (view.shown ?? 0) + dt / 1.8); view.color.setScalar(view.shown * (mood === 'out' ? 0.3 : mood === 'dim' ? 0.6 : 0.95)); }
     for (const d of this.doors) { d.open += (d.target - d.open) * Math.min(1, dt * 4); d.hinge.rotation.y = -d.open * 1.7; if (d.rise !== undefined) { d.rise = Math.min(1, d.rise + dt / 2.4); d.group.scale.y = d.rise; } }
     for (const p of Object.values(this.people)) { this.step(p, dt, talking === p.id); if (!p.vanish) p.fade = Math.min(1, p.fade + dt * 1.2); p.mat.opacity = p.fade; p.mat.alphaTest = 0.35 * p.fade; if (p.zone !== this.current) continue;
-      p.group.rotation.y = Math.atan2(local.x - p.group.position.x, local.z - p.group.position.z); const br = Math.sin(time * 1.5 + p.seed); p.plane.scale.set(1 - br * 0.002, 1 + br * 0.0045, 1); p.plane.position.y = p.walking ? Math.abs(Math.sin(p.stride * 3.6)) * 0.035 : 0; p.plane.rotation.z = Math.sin(time * 0.6 + p.seed) * 0.006 + p.mouth * 0.007 + (p.walking ? Math.sin(p.stride * 3.6) * 0.025 : 0); const face = p.mouth > 0.2 ? 'talk' : p.face; if (p.shown !== face) { p.shown = face; p.mat.map = p.mat.emissiveMap = p.tex[face]; } p.mat.emissiveIntensity = 0.28 * Math.max(0.35, k); }
+      p.group.rotation.y = Math.atan2(local.x - p.group.position.x, local.z - p.group.position.z); const br = Math.sin(time * 1.5 + p.seed); p.plane.scale.set(1 - br * 0.002, 1 + br * 0.0045, 1); p.plane.position.y = p.walking ? Math.abs(Math.sin(p.stride * 3.6)) * 0.035 : 0; p.plane.rotation.z = Math.sin(time * 0.6 + p.seed) * 0.006 + p.mouth * 0.007 + (p.walking ? Math.sin(p.stride * 3.6) * 0.025 : 0); const face = p.mouth > 0.42 ? 'talk' : p.mouth > 0.13 ? 'talk2' : p.face; if (time > p.blinkAt + 0.13) p.blinkAt = time + (Math.random() < 0.15 ? 0.12 : 1.8 + Math.random() * 4.2); p.lids.visible = time > p.blinkAt && p.fade > 0.9 && face !== 'cross'; /* offend somebody and they stop blinking at you */ p.lids.material.emissiveIntensity = 0.28 * Math.max(0.35, k); if (p.shown !== face && time > (p.holdTo ?? 0)) { p.shown = face; p.holdTo = time + 0.075; p.mat.map = p.mat.emissiveMap = p.tex[face]; } p.mat.emissiveIntensity = 0.28 * Math.max(0.35, k); }
     for (const { card, prop } of z.cards ?? []) { face(card, prop, local.x, local.z); card.userData.mat.emissiveIntensity = card.userData.glow * (card.userData.glow > 0.35 ? 0.94 + Math.sin(time * 7.3 + prop.position.x * 5) * 0.06 : Math.max(0.35, k)); }
     animate(z.group, time, dt);
   }
