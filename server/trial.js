@@ -35,7 +35,9 @@ export function createTrial({ env, store, claude = () => new Anthropic({ apiKey:
     if (!env.INVITE_CODE || !same(b?.code ?? '', env.INVITE_CODE)) { await new Promise((r) => setTimeout(r, 400)); return reply(401, { error: 'That is not the password.' }); }
     if (route === 'keys') { // which keys this site can see and where they lead: names and shapes only, never a value
       const host = (u) => { try { return new URL(u).host; } catch { return null; } }, own = { ANTHROPIC: /^sk-ant-/, OPENAI: /^sk-/, FISH: /^sk-fish-|^[0-9a-f]{32}$/ };
-      return reply(200, { keys: Object.keys(env).filter((k) => /anthropic|claude|openai|fish/i.test(k) && !/URL|MODEL/i.test(k)).sort().map((k) => ({ name: k, looksRight: Object.entries(own).some(([n, r]) => k.toUpperCase().includes(n) && r.test(String(env[k]).trim())) })), leadsTo: { anthropic: host(env.ANTHROPIC_BASE_URL), openai: host(env.OPENAI_BASE_URL) } });
+      let account = null; try { client ??= claude(); const r = await client.models.list({ limit: 1 }).asResponse(); account = { status: r.status, organisation: r.headers.get('anthropic-organization-id') }; } catch (e) { account = { status: e.status ?? 0 }; }
+      const ends = /^[\w-]{4}$/.test(b.ends ?? '') ? String(env.ANTHROPIC_API_KEY ?? '').trim().endsWith(b.ends) : null;
+      return reply(200, { ends, account, keys: Object.keys(env).filter((k) => /anthropic|claude|openai|fish/i.test(k) && !/URL|MODEL/i.test(k)).sort().map((k) => ({ name: k, looksRight: Object.entries(own).some(([n, r]) => k.toUpperCase().includes(n) && r.test(String(env[k]).trim())) })), leadsTo: { anthropic: host(env.ANTHROPIC_BASE_URL), openai: host(env.OPENAI_BASE_URL) } });
     }
     if (route === 'warm') { client ??= env.ANTHROPIC_API_KEY ? claude() : undefined; await new Promise((r) => setTimeout(r, 250)); return reply(200, { ok: true }); } // several at once wake several copies, so an early ask and its replacement never queue behind a cold start
     if (route !== 'voice' && route !== 'line') return reply(404, { error: 'No such door.' });
