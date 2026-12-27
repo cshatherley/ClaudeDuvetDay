@@ -26,3 +26,6 @@ test('Maureen keeps her character and loses the other voice\'s instructions', ()
 test('no words are let out once the allowance is gone', async () => {
   const none = { reserve: async () => false }, r = await post(createTrial({ env, store: none, claude: claudeSaying([], ['Free!']) }), 'line', {}), text = await r.text(); assert.doesNotMatch(text, /Free/); assert.match(text, /allowance/);
 });
+test('the key check names keys and never shows them', async () => {
+  const r = await post(createTrial({ env: { ...env, ANTHROPIC_API_KEY: 'sk-ant-hidden', ANTHROPIC_BASE_URL: 'https://gate.test/x?t=hidden' }, store: memoryStore() }), 'keys', {}), text = await r.text(); assert.doesNotMatch(text, /hidden|secret/); assert.equal(JSON.parse(text).leadsTo.anthropic, 'gate.test'); assert.equal(JSON.parse(text).keys.find((k) => k.name === 'ANTHROPIC_API_KEY').looksRight, true);
+});
