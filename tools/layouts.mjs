@@ -1,6 +1,6 @@
 // Builds hundreds of rooms and walks them: can you get in, out, to the note and to whoever is there? node tools/layouts.mjs [nights] [port]
 import { createRequire } from 'node:module'; const { chromium } = createRequire(import.meta.url)('playwright'); const n = +(process.argv[2] ?? 60), port = process.argv[3] ?? 5199;
-const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); const p = await b.newPage({ viewport: { width: 200, height: 120 } }); p.on('pageerror', (e) => console.log('PAGE ERROR', e.stack.slice(0, 400))); await p.goto(`http://127.0.0.1:${port}/?key=x`); await p.waitForTimeout(1500);
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); const p = await b.newPage({ viewport: { width: 200, height: 120 } }); p.on('pageerror', (e) => console.log('PAGE ERROR', e.stack.slice(0, 400))); await p.goto(`http://127.0.0.1:${port}/?voices=gpt&key=x`); await p.waitForTimeout(1500);
 const out = await p.evaluate(async (n) => {
   const { Hotel } = await import('/src/hotel.js'), { buildNight, KIT } = await import('/shared/world.js'), { newMemory } = await import('/shared/world.js'); const T = window.__late.scene.constructor; const res = { rooms: 0, blocks: 0, entry: [], person: [], note: [], thing: 0, things: 0, area: [], main: [] }; const P = KIT.props ?? []; const pick = (a) => a[Math.floor(Math.random() * a.length)];
   for (let k = 0; k < n; k++) {

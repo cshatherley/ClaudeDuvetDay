@@ -50,7 +50,7 @@ export class Life {
   /** While the room is gathered, moves the floor from Maureen to the challenger to the verdict. */
   court(now) {
     const { night, game } = this, s = night.gathering; if (!s || s.stage === 'done') return; const call = game.call; if (!call?.open || game.talking !== s.speaker) return; if (this.stageCall !== call) { this.stageCall = call; this.stageAt = now; this.closing = 0; }
-    const mine = game.log.filter((l) => l.who === 'visitor').length, theirs = game.log.filter((l) => l.who === 'guest').length, len = now - this.stageAt, quiet = now - (game.textAt ?? now);
+    const mine = game.log.filter((l) => l.who === 'visitor').length, theirs = game.log.filter((l) => l.who === 'guest').length, len = now - this.stageAt, quiet = call.busy?.() ? 0 /* they are drawing breath, or still talking */ : now - (game.textAt ?? now);
     if (s.stage === 'verdict') { if ((theirs && len > 9000 && quiet > 3000) || len > 40000) { call.end('floor'); s.stage = 'done'; s.speaker = null; night.ended = 'Maureen gave her ruling.'; setTimeout(() => this.dawn(), 2200); } return; }
     const last = game.log.at(-1), asked = last?.who === 'guest' && /\?\W*$/.test(last.text) && quiet < 12000; /* nobody asks a question and then gives the floor away before it is answered */ const brief = s.stage === 'witness';
     const enough = !asked && ((brief ? mine >= 2 && theirs >= 2 && len > 24000 : mine >= 3 && theirs >= 4 && len > 45000) && quiet > 1800 || (theirs && len > (brief ? 9000 : 15000) && quiet > (brief ? 9000 : 20000)));

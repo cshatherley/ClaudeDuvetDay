@@ -1,4 +1,4 @@
-// A side door for trying another pair of voices: Fish Live 3 listens and speaks, Claude writes what is said. The game only comes this way when its address asks for ?voices=fish.
+// How the residents talk: Fish Live 3 listens and speaks, Claude writes what is said. The bare trial page comes this way too. The first pair of voices is still in api.js, for ?voices=gpt.
 import Anthropic from '@anthropic-ai/sdk';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { castOf, liveSession, pay } from './api.js'; import { CAST } from './cast.js'; import { nameOf } from '../shared/world.js';
@@ -17,7 +17,9 @@ export function prompt(b, playing = false) {
   const s = liveSession(b), at = s.instructions.indexOf('Backchannel policy:'), on = s.instructions.indexOf('You cannot see whether the visitor');
   const system = `${s.instructions.slice(0, at)}${s.instructions.slice(on)}
 
-Everything you write is spoken aloud exactly as written, so write only the words you say: no stage directions, headings, lists, emoji or quotation marks around your line. No colons, semicolons or dashes; use full stops and commas. Write numbers as words. You may put [laugh] or [sigh] where one truly escapes you, rarely. You are hearing the visitor through speech recognition, so if a word looks wrong, go by what they probably said. A line of yours that ends in "..." is where they cut you off: they heard no further, so do not pick the old sentence up again. ${playing ? `Anything in round brackets is not the visitor talking: it is what you notice, or what the moment asks of you. Act on it in your own words and never read it out or mention it.
+Keep it to one or two short sentences, seldom more than twenty-five words, then stop so they can answer; only a ruling, a story they asked for or the truth coming out may run longer.
+
+Everything you write is spoken aloud exactly as written, so write only the words you say: no stage directions, nothing in brackets or asterisks, no headings, lists, emoji or quotation marks around your line. No colons, semicolons or dashes; use full stops and commas. Write numbers as words. You may put [laugh] or [sigh] where one truly escapes you, rarely. You are hearing the visitor through speech recognition, so if a word looks wrong, go by what they probably said. A line of yours that ends in "..." is where they cut you off: they heard no further, so do not pick the old sentence up again. ${playing ? `Anything in round brackets is not the visitor talking: it is what you notice, or what the moment asks of you. Act on it in your own words and never read it out or mention it.
 You have hands. When you decide to physically do something, such as unlock or lock a door, hand something over or take it back, change the lights, make a noise, go somewhere or send someone, walk along with the visitor or stop, or have everybody rung down to settle things now, say in passing what you are doing and put <do> at the very end of that line. It is never spoken. Do not claim it worked until you are told. Never use it for ordinary talk.` : 'In this conversation you cannot hand things over, unlock doors or walk about; stay at the desk and talk.'}`;
   return { system, opening: s.input[0].content[0].text };
 }
@@ -28,8 +30,17 @@ export function messages(opening, turns) {
   return out;
 }
 
-/** Lets words through as they come but keeps back the mark that says they are doing something. */
-export function hands() { let kept = ''; return { act: false, pass(t, last = false) { kept += t; if (kept.includes('<do>')) { this.act = true; kept = kept.replaceAll('<do>', ''); } const at = last ? -1 : kept.search(/<(d(o)?)?$/), go = at < 0 ? kept : kept.slice(0, at); kept = at < 0 ? '' : kept.slice(at); return go; } }; }
+/** Lets words through as they come, but never a stage direction in brackets or asterisks, nor the mark that says they are doing something. */
+export function hands() {
+  let kept = '', deep = 0, star = false;
+  return { act: false, pass(t, last = false) {
+    kept += t; let go = '', i = 0;
+    for (; i < kept.length; i++) { const c = kept[i];
+      if (c === '<') { const w = kept.slice(i, i + 4); if (w === '<do>') { this.act = true; i += 3; continue; } if (!last && '<do>'.startsWith(w)) break; }
+      if (c === '(') deep++; else if (c === ')') deep = Math.max(0, deep - 1); else if (c === '*') star = !star; else if (!deep && !star) go += c === '\n' ? ' ' : c; }
+    kept = kept.slice(i); return go;
+  } };
+}
 const there = (b) => Array.isArray(b.night?.rooms) && Boolean(b.night.guests?.[b.speaker]) && (b.speaker === 'caller' || Object.hasOwn(CAST, String(b.speaker)));
 
 export function createTrial({ env, store, claude = () => new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 1, timeout: 20000 }), fetcher = fetch }) {

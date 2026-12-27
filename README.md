@@ -17,7 +17,9 @@ A first-person game you play by talking. It is two in the morning, it is raining
 | Outside | `src/street.js` | The seafront where nights begin and end. |
 | Sound | `src/sound.js`, `src/score.js` | Effects, weather, and a piano that writes each night its own tune. Nothing is recorded. |
 
-Live voices use `gpt-live-1.1`, pinned on purpose. Do not move it to 1.2 without listening to it first.
+Fish Live 3 listens and speaks, straight from the browser with a pass that lasts a minute, and Claude writes what each resident says (`src/fishlive.js`, `server/trial.js`). OpenAI still sets up nights, decides consequences and paints.
+
+Adding `?voices=gpt` to the address plays the game on the first pair of voices, `gpt-live-1.1`, pinned on purpose. Do not move it to 1.2 without listening to it first.
 
 ## Run it
 
@@ -26,7 +28,7 @@ npm install
 ```
 
 ```bash
-OPENAI_API_KEY=your-key npm run dev
+OPENAI_API_KEY=your-key FISH_API_KEY=your-scoped-key ANTHROPIC_API_KEY=your-key TRIAL_QUICK_MODEL=a-claude-model npm run dev
 ```
 
 The local password is `marlin`.
@@ -36,8 +38,11 @@ The local password is `marlin`.
 Set these in the site's environment variables:
 
 - `OPENAI_API_KEY`: mark it as secret
+- `FISH_API_KEY`: mark it as secret. It must be a Scoped key with `tokens:mint` and `realtime:write`.
+- `ANTHROPIC_API_KEY`: mark it as secret
+- `TRIAL_QUICK_MODEL`: the Claude model that writes the residents' lines. `TRIAL_CLEVER_MODEL` is only for the trial page.
 - `INVITE_CODE`: the password visitors type. Make it hard to guess.
-- `DAILY_BUDGET_USD`: optional, 15 by default. It is a cautious estimate that stops new calls, so also set a limit in OpenAI's billing settings.
+- `DAILY_BUDGET_USD`: optional, 15 by default. It is a cautious estimate that stops new calls, so also set a limit in each provider's billing settings.
 - `VISITOR_BUDGET_USD`: optional, no limit by default. The most any one visitor can use in a day; set it before sharing the link widely. A typical night costs about 60 to 70 cents, at most about $1.30. New nights stop a little before either limit, so a night already under way can still have its ending.
 
 A link ending `?key=PASSWORD` fills the password in.

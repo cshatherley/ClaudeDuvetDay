@@ -6,7 +6,7 @@ import { Hotel } from './hotel.js'; import { cutOut } from './arrivals.js'; impo
 
 const $ = (id) => document.getElementById(id); const touch = matchMedia('(pointer: coarse)').matches; const store = { get: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } } };
 let memory = mend(store.get('late.memory')), code = store.get('late.code') ?? '', night = null, hotel = null, mic = null, life = null, typing = false, state = 'title', pending = null;
-let other = null; const fetching = new URLSearchParams(location.search).get('voices') === 'fish' ? import('./fishlive.js') : null; fetching?.catch(() => {}); /* the other pair of voices, only for those who ask for them in the address; nobody's tap waits for it */
+let other = null; const fetching = new URLSearchParams(location.search).get('voices') === 'gpt' ? null : import('./fishlive.js'); fetching?.catch(() => {}); /* ?voices=gpt in the address brings back the first pair of voices; nobody's tap waits for either */
 const game = { x: 0, z: 7.9, yaw: 0, pitch: 0, bob: 0, call: null, talking: null, log: [], all: [], picture: false };
 
 async function post(route, body = {}, last = false) {
