@@ -51,7 +51,7 @@ export class FishLive {
     }
     if (e.type === 'turn.dropped') { for (const [k, a] of [...this.asks]) if (!a.approved) this.drop(k); return; }
     if (e.type === 'reply.started') { const a = by(e.reply_id); if (a) { a.speaking = true; this.fresh = a; } return; }
-    if (e.type === 'reply.progress') { const a = by(e.reply_id); if (a) this.reveal(a, e.spoken_chars); return; }
+    if (e.type === 'reply.progress') { const a = by(e.reply_id); if (a) { const n = e.spoken_chars, on = a.text.slice(n).search(/\s|$/) + n; this.reveal(a, a.text.length - on < 14 ? a.text.length : on); } return; } // whole words, and no last word left to turn up on its own
     if (e.type === 'reply.interrupted') return this.hush();
     if (e.type === 'reply.done') { const a = by(e.reply_id); if (a) this.settle(a, e); if (this.next && !this.busy()) { this.next = false; this.ask({ committed: true }); } return; }
     if (e.type === 'error') { console.warn('voice', e.code, e.message); if (e.recoverable === false) this.end('dropped'); }
