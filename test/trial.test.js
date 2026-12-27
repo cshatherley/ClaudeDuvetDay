@@ -44,3 +44,7 @@ test('in the game a line comes from whoever is being spoken to, and nobody else 
   const v = await (await post(api, 'voice', { speaker: who, night, memory: {} })).json(); assert.equal(v.voice, RESIDENTS[who]); assert.ok(v.names.includes('Maureen')); const [words, tail] = (await (await post(api, 'line', { mind: 'quick', speaker: who, night, memory: {}, turns: [] })).text()).split('\x1e'); assert.equal(words.trim(), 'Here.'); assert.equal(JSON.parse(tail).act, true); assert.ok(asked[0].system[0].text.includes(CAST[who].who));
   for (const speaker of ['caller', 'toString', 'nobody', null]) assert.equal((await post(api, 'line', { speaker, night })).status, 400); assert.equal((await post(api, 'line', { speaker: who, night: 3 })).status, 400);
 });
+test('a night with these voices is paid for out of the game\'s own limits, the visitor\'s share included', async () => {
+  const night = structuredClone(FIRSTS[0]), store = memoryStore(), api = createTrial({ env: { ...env, DAILY_BUDGET_USD: '40', VISITOR_BUDGET_USD: '0.3' }, store, fetcher: async () => new Response('{"token":"ek"}') }), ring = (ip) => api(new Request('https://h.test/trial-api/voice', { method: 'POST', headers: { 'x-nf-client-connection-ip': ip }, body: JSON.stringify({ code: 'x', speaker: 'maureen', night }) }));
+  let n = 0; while (n < 20 && (await ring('1.1.1.1')).status === 200) n++; assert.ok(n >= 4 && n <= 6, String(n)); assert.equal((await ring('2.2.2.2')).status, 200); assert.ok(!Object.keys(store.spent).some((k) => k.startsWith('trial-')));
+});

@@ -1,7 +1,7 @@
 // A side door for trying another pair of voices: Fish Live 3 listens and speaks, Claude writes what is said. The game only comes this way when its address asks for ?voices=fish.
 import Anthropic from '@anthropic-ai/sdk';
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { castOf, liveSession } from './api.js'; import { CAST } from './cast.js'; import { nameOf } from '../shared/world.js';
+import { castOf, liveSession, pay } from './api.js'; import { CAST } from './cast.js'; import { nameOf } from '../shared/world.js';
 import { FIRSTS } from './firsts.js';
 
 export const VOICES = ['80e54c1f74d84bd7a614e826abf8b817', '950a731d548248cc95a0e64b18761de1', '57408cca2e954016be78a255c44031dc', 'c763360a16544385a82701fa34d08af7'];
@@ -45,7 +45,8 @@ export function createTrial({ env, store, claude = () => new Anthropic({ apiKey:
     if (route !== 'voice' && route !== 'line') return reply(404, { error: 'No such door.' });
     const mind = b.mind === 'quick' ? 'quick' : 'clever'; const missing = route === 'voice' ? !fish : !env.ANTHROPIC_API_KEY || !minds[mind]; if (missing) return reply(503, { error: `The ${route} is not set up yet.`, ...(route === 'voice' ? { names: fishy } : {}) });
     const playing = b.speaker !== undefined; if (playing && !there(b)) return reply(400, { error: 'Nobody there.' });
-    const came = Date.now(), paid = store.reserve(`trial-${new Date().toISOString().slice(0, 10)}`, route === 'voice' ? (playing ? COST.play : COST.voice) : COST[mind], DAILY).catch(() => false), SPENT = 'The trial has had its allowance for today.';
+    const came = Date.now(), usd = route === 'line' ? COST[mind] : playing ? COST.play : COST.voice; // a night in the hotel is paid for as any other is; only the bare trial page has its own small pot
+    const paid = (playing ? pay(env, request, store, usd) : store.reserve(`trial-${new Date().toISOString().slice(0, 10)}`, usd, DAILY)).catch(() => false), SPENT = playing ? 'That is the talking done for today. Walk out of the front door and your night will still get its ending.' : 'The trial has had its allowance for today.';
     if (route === 'voice') {
       if (!(await paid)) return reply(429, { error: SPENT });
       const r = await fetcher('https://api.fish.audio/v1/auth/tokens', { method: 'POST', headers: { Authorization: `Bearer ${fish.trim()}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ scopes: ['realtime:write'], ttl_seconds: 60, max_session_duration_seconds: playing ? PLAY : MINUTES * 60, allowed_origins: [new URL(request.url).origin] }) });
