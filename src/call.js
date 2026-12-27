@@ -1,5 +1,7 @@
 // Phones only let a page make a sound through something the visitor's own tap started, so one speaker is opened then and kept.
 let speaker = null; export function openSpeaker(ctx) { speaker ??= Object.assign(new Audio(), { autoplay: true }); speaker.setAttribute('playsinline', ''); speaker.srcObject = ctx.createMediaStreamDestination().stream; speaker.play().catch(() => {}); }
+/** The other pair of voices runs at its own rate, so it has an output of its own, opened by the same tap. */
+let voice = null; export function openVoice() { voice ??= new AudioContext({ sampleRate: 24000, latencyHint: 'interactive' }); voice.resume(); return voice; }
 /** How loud the visitor is, from 0 to 1, so they can see they are being heard. */
 export function ear(ctx, stream) { const a = ctx.createAnalyser(); a.fftSize = 512; ctx.createMediaStreamSource(stream).connect(a); const d = new Uint8Array(a.fftSize); return () => { a.getByteTimeDomainData(d); let s = 0; for (const v of d) s += (v - 128) ** 2; return Math.min(1, Math.sqrt(s / d.length) / 20); }; }
 // One live conversation. The browser holds the microphone and the audio; the server holds the key and writes the persona.

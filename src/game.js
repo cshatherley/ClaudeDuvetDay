@@ -2,11 +2,11 @@ import '@fontsource/gloock'; import '@fontsource-variable/newsreader'; import '@
 import * as T from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'; import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'; import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'; import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'; import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { addressed, applyTurn, buildNight, called, capital, describe, drop, GUESTS, LIMITS, lodger, nameOf, mend, newMemory, stood, NIGHT_MINUTES, overhear, remember, reopen } from '../shared/world.js';
-import { Hotel } from './hotel.js'; import { cutOut } from './arrivals.js'; import { Life } from './life.js'; import { Street } from './street.js'; import { Call, ear, openMic, openSpeaker, silentMic } from './call.js'; import { ambience, context, duck, play, startSound, score } from './sound.js';
+import { Hotel } from './hotel.js'; import { cutOut } from './arrivals.js'; import { Life } from './life.js'; import { Street } from './street.js'; import { Call, ear, openMic, openSpeaker, openVoice, silentMic } from './call.js'; import { ambience, context, duck, play, startSound, score } from './sound.js';
 
 const $ = (id) => document.getElementById(id); const touch = matchMedia('(pointer: coarse)').matches; const store = { get: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } } };
 let memory = mend(store.get('late.memory')), code = store.get('late.code') ?? '', night = null, hotel = null, mic = null, life = null, typing = false, state = 'title', pending = null;
-const other = new URLSearchParams(location.search).get('voices') === 'fish' ? await import('./fishlive.js') : null; /* the other pair of voices, only for those who ask for them in the address */
+let other = null; const fetching = new URLSearchParams(location.search).get('voices') === 'fish' ? import('./fishlive.js') : null; fetching?.catch(() => {}); /* the other pair of voices, only for those who ask for them in the address; nobody's tap waits for it */
 const game = { x: 0, z: 7.9, yaw: 0, pitch: 0, bob: 0, call: null, talking: null, log: [], all: [], picture: false };
 
 async function post(route, body = {}, last = false) {
@@ -111,9 +111,9 @@ navigator.mediaDevices?.addEventListener?.('devicechange', () => setTimeout(find
 function showEar(now) { if (!hear) return; const v = game.muted ? 0 : hear(); $('mic').style.setProperty('--ear', v.toFixed(2)); if (v > 0.02) heardAt = now; if (game.call?.open && !game.muted && !warned && now - Math.max(heardAt, game.callAt) > 15000) { warned = true; toast(`No sound is reaching the hotel. Check your microphone${touch ? '' : ', or press Enter to type'}.`, 8000); } }
 async function begin(useMic) {
   if (state !== 'title' || game.starting) return; game.starting = true; document.activeElement?.blur();
-  $('error').textContent = ''; const buttons = document.querySelectorAll('#title button'); buttons.forEach((b) => (b.disabled = true)); startSound(); openSpeaker(context()); other?.openVoice();
+  $('error').textContent = ''; const buttons = document.querySelectorAll('#title button'); buttons.forEach((b) => (b.disabled = true)); startSound(); openSpeaker(context()); if (fetching) openVoice();
   try {
-    code = $('code').value.trim(); await post('enter'); other?.warm(code); store.set('late.code', code); typing = !useMic; if (useMic) { try { if (!mic || typed || mic.getAudioTracks()[0]?.readyState !== 'live') { mic = await openMic(); hear = ear(context(), mic); watchMic(); } typed = false; } catch { throw new Error('The hotel can\'t hear you. Allow the microphone, or choose to type instead. If you came here from inside another app, open this page in your browser.'); } } else { mic = silentMic(context()); hear = null; typed = true; } stayAwake();
+    code = $('code').value.trim(); await post('enter'); if (fetching) { other = await fetching.catch(() => { throw new Error('The voices did not load. Refresh the page and try again.'); }); other.warm(code); } store.set('late.code', code); typing = !useMic; if (useMic) { try { if (!mic || typed || mic.getAudioTracks()[0]?.readyState !== 'live') { mic = await openMic(); hear = ear(context(), mic); watchMic(); } typed = false; } catch { throw new Error('The hotel can\'t hear you. Allow the microphone, or choose to type instead. If you came here from inside another app, open this page in your browser.'); } } else { mic = silentMic(context()); hear = null; typed = true; } stayAwake();
     $('title').classList.add('gone'); arrive();
   } catch (e) { $('title').classList.remove('gone'); $('intro').hidden = true; $('error').textContent = e.message; } finally { game.starting = false; buttons.forEach((b) => (b.disabled = false)); }
 }

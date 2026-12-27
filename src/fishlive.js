@@ -1,13 +1,12 @@
 // The same conversation as Call in call.js, carried by another pair: Fish Live 3 listens, speaks and keeps the timing, and Claude writes the words by way of our server.
-import { decode, encode } from '@msgpack/msgpack';
+import { decode, encode } from '@msgpack/msgpack'; import { openVoice } from './call.js';
 const RATE = 24000, RATES = [48000, 44100, 24000, 16000], clean = (t) => t.replace(/\[[^\]]*\]?\s*/g, '');
-let out = null; /** Phones only allow sound that began with a tap, so the voice's own output is opened then and kept. */
-export function openVoice() { out ??= new AudioContext({ sampleRate: RATE, latencyHint: 'interactive' }); out.resume(); return out; }
+let out = null;
 async function side(route, body, signal) { const r = await fetch(`/trial-api/${route}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal }); if (!r.ok) throw Object.assign(new Error((await r.json().catch(() => ({}))).error ?? 'The line went dead.'), { status: r.status }); return r; }
 export class FishLive {
   constructor({ code, mic, onText, onEnd, onAct }) { Object.assign(this, { code, mic, onText, onEnd, onAct }); this.open = false; this.level = 0; this.turns = []; this.asks = new Map(); this.playing = new Set(); this.held = []; this.at = 0; this.n = 0; this.loud = 0; this.waits = []; }
   async start(payload) {
-    this.payload = payload; const o = openVoice(); this.gain = o.createGain(); this.gain.gain.value = this.vol ?? 1; this.meter = o.createAnalyser(); this.meter.fftSize = 512; this.gain.connect(this.meter); this.meter.connect(o.destination); if (o.state !== 'running') await Promise.race([o.resume(), new Promise((r) => setTimeout(r, 800))]);
+    this.payload = payload; const o = (out = openVoice()); this.gain = o.createGain(); this.gain.gain.value = this.vol ?? 1; this.meter = o.createAnalyser(); this.meter.fftSize = 512; this.gain.connect(this.meter); this.meter.connect(o.destination); if (o.state !== 'running') await Promise.race([o.resume(), new Promise((r) => setTimeout(r, 800))]);
     const started = new Promise((res, rej) => { this.started = res; this.failed = rej; }); started.catch(() => {});
     const line = side('voice', { code: this.code, ...payload }).then((r) => r.json()); this.ask({}); // she thinks of her first words while the line is still being connected
     const { token, voice, names } = await line; if (this.ended) return; await this.listen(); if (this.ended) return this.deaf();
